@@ -33,7 +33,7 @@ const INTEGRATIONS: {
     name: "Swiggy Direct Sync",
     category: "Aggregators",
     description: "Auto-accept Swiggy orders directly into POS & KDS with 1-click menu and stock sync.",
-    badge: "Official Partner",
+    badge: "Unavailable",
     icon: Bike,
     iconBg: "bg-[#FFDF8E]",
     iconColor: "text-[#B46900]",
@@ -42,7 +42,7 @@ const INTEGRATIONS: {
     name: "Zomato Order & Menu Sync",
     category: "Aggregators",
     description: "Push live dish availability, item photos, and rider OTP verification straight from POS.",
-    badge: "Official Partner",
+    badge: "Unavailable",
     icon: Bike,
     iconBg: "bg-[#D9F8E5]",
     iconColor: "text-[#1E873C]",
@@ -51,16 +51,16 @@ const INTEGRATIONS: {
     name: "ONDC Network",
     category: "Aggregators",
     description: "Sell across Paytm, Ola, and Magicpin buyer apps with lower commissions and unified billing.",
-    badge: "Live",
+    badge: "Unavailable",
     icon: Globe,
     iconBg: "bg-[#DFF1FE]",
     iconColor: "text-[#0B6BA8]",
   },
   {
-    name: "Razorpay POS & Payment Links",
+    name: "Razorpay Payment Links",
     category: "Payments",
-    description: "Dynamic UPI QR on every thermal bill, tap-to-pay terminals, and auto-reconciled settlements.",
-    badge: "Instant Settlement",
+    description: "Hosted checkout for orders and subscriptions. Requires merchant keys and webhook setup.",
+    badge: "Setup required",
     icon: CreditCard,
     iconBg: "bg-[#E5DCFF]",
     iconColor: "text-[#5B3EE8]",
@@ -69,7 +69,7 @@ const INTEGRATIONS: {
     name: "PhonePe & UPI Soundbox",
     category: "Payments",
     description: "Zero-MDR UPI QR generation at counter, tableside Captain app, and QR self-ordering.",
-    badge: "Zero MDR",
+    badge: "Unavailable",
     icon: CreditCard,
     iconBg: "bg-[#D9F8E5]",
     iconColor: "text-[#1E873C]",
@@ -78,7 +78,7 @@ const INTEGRATIONS: {
     name: "TallyPrime Auto-Export",
     category: "Accounting",
     description: "Daily sales vouchers, CGST/SGST ledgers, and purchase invoices exported in Tally XML.",
-    badge: "CA Approved",
+    badge: "Unavailable",
     icon: Calculator,
     iconBg: "bg-[#FFDF8E]",
     iconColor: "text-[#B46900]",
@@ -87,7 +87,7 @@ const INTEGRATIONS: {
     name: "Zoho Books Sync",
     category: "Accounting",
     description: "Automated outlet-wise revenue, vendor bills, and GSTR-1 ready tax summaries.",
-    badge: "2-Way Sync",
+    badge: "Unavailable",
     icon: Calculator,
     iconBg: "bg-[#DFF1FE]",
     iconColor: "text-[#0B6BA8]",
@@ -96,7 +96,7 @@ const INTEGRATIONS: {
     name: "Shadowfax & Dunzo Hyperlocal",
     category: "Delivery",
     description: "Dispatch third-party riders automatically for orders placed on your direct D2C website.",
-    badge: "Auto Dispatch",
+    badge: "Unavailable",
     icon: Bike,
     iconBg: "bg-[#E5DCFF]",
     iconColor: "text-[#5B3EE8]",
@@ -105,7 +105,7 @@ const INTEGRATIONS: {
     name: "WhatsApp Business Cloud API",
     category: "Marketing",
     description: "Send digital GST bills, live KDS order updates, loyalty points, and birthday offers.",
-    badge: "High Open Rate",
+    badge: "Unavailable",
     icon: MessageSquare,
     iconBg: "bg-[#D9F8E5]",
     iconColor: "text-[#1E873C]",
@@ -113,8 +113,8 @@ const INTEGRATIONS: {
   {
     name: "ESC/POS Thermal Printers (80mm)",
     category: "Hardware",
-    description: "Plug-and-play LAN, USB, and Bluetooth printing for Billing, Tandoor, Bar, and Main Kitchen.",
-    badge: "Plug & Play",
+    description: "Use your browser print dialog with a compatible printer and driver. Test paper width before launch.",
+    badge: "Browser print",
     icon: Printer,
     iconBg: "bg-[#FFDF8E]",
     iconColor: "text-[#B46900]",
@@ -160,7 +160,7 @@ export default function IntegrationsPage() {
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4">
           <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/[0.08] border border-emerald-300/25 text-xs font-extrabold text-[#8CF29E]">
             <Sparkles className="w-3.5 h-3.5 text-[#F8C146]" />
-            200+ Native Ecosystem Connectors
+            Integration directory
           </span>
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white">
             Connect your entire{" "}
@@ -169,7 +169,7 @@ export default function IntegrationsPage() {
             </span>
           </h1>
           <p className="text-sm sm:text-base text-emerald-100/80 max-w-2xl mx-auto">
-            Sync Swiggy, Zomato, ONDC, UPI payments, Tally accounting, WhatsApp bills, and thermal kitchen printers — all managed from one dashboard.
+            Check setup requirements before choosing a plan. Services marked unavailable are listed for enquiries only.
           </p>
         </div>
       </section>
@@ -231,10 +231,10 @@ export default function IntegrationsPage() {
 
                   <div className="pt-3 border-t border-[#EFF6EA] flex items-center justify-between text-xs">
                     <span className="inline-flex items-center gap-1 font-extrabold text-[#1E873C]">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Ready to Activate
+                      <CheckCircle2 className="w-3.5 h-3.5" /> {item.badge==="Unavailable"?"Not connected":"Check setup"}
                     </span>
                     <Link href="/contact" className="font-extrabold text-[#2E9240] hover:underline">
-                      Connect →
+                      Enquire →
                     </Link>
                   </div>
                 </div>

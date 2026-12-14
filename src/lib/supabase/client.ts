@@ -1,8 +1,11 @@
 /**
  * Supabase REST Client Utility
  * Automatically activates once NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY
- * are added to `.env.local`. When unset, the app uses local reactive persistence seamlessly.
+ * are added to `.env.local`. Attaches the signed-in user's Supabase Auth JWT when present
+ * so PostgreSQL Row-Level Security (RLS) enforces per-restaurant tenant isolation.
  */
+
+import { getSupabaseBrowserClient } from "./browser";
 
 export const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 export const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -24,6 +27,19 @@ interface RequestOptions {
   preferMerge?: boolean;
 }
 
+async function getActiveAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const supabase = getSupabaseBrowserClient();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    return session?.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function supabaseRest<T>(
   table: string,
   options: RequestOptions = {}
@@ -41,9 +57,17 @@ export async function supabaseRest<T>(
 
   const headers: Record<string, string> = {
     apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
     "Content-Type": "application/json",
   };
+
+  // Prefer the signed-in user's real Supabase Auth JWT so RLS identifies auth.uid().
+  // Fall back to legacy JWT anon key only when unauthenticated (public storefronts).
+  const userJwt = await getActiveAccessToken();
+  if (userJwt) {
+    headers["Authorization"] = `Bearer ${userJwt}`;
+  } else if (SUPABASE_ANON_KEY.startsWith("eyJ")) {
+    headers["Authorization"] = `Bearer ${SUPABASE_ANON_KEY}`;
+  }
 
   const preferParts: string[] = [];
   if (preferMerge && method === "POST") {

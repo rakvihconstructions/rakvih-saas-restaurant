@@ -171,15 +171,15 @@ const OUTLET_TYPES: {
   {
     id: "cloud",
     name: "Cloud Kitchens",
-    tagline: "Unified Swiggy & Zomato orders + multi-brand KDS",
+    tagline: "Direct ordering and kitchen displays",
     metric: "1 unified KDS · 0% direct fee",
-    desc: "Manage 5+ virtual brands from one kitchen screen with automatic Swiggy/Zomato order acceptance, rider OTP check-in, and commission reconciliation.",
+    desc: "Manage direct orders, follow kitchen tickets and update customers as their orders move from preparation to pickup.",
     image:
       "https://images.unsplash.com/photo-1790156591384-dbb7c31b0062?auto=format&fit=crop&w=1200&q=85",
     imageAlt: "Commercial stainless steel cloud kitchen setup",
     highlights: [
-      "Swiggy & Zomato Sync",
-      "Rider OTP Dispatch",
+      "Direct order tracking",
+      "Live Pickup Tokens",
       "Zero-Commission Storefront",
       "Multi-Brand Analytics",
     ],
@@ -266,10 +266,13 @@ export default function MarketingHomePage() {
   });
   const [leadSubmitted, setLeadSubmitted] = useState(false);
 
-  const handleLeadSubmit = (e: React.FormEvent) => {
+  const handleLeadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!leadForm.name || !leadForm.phone || !leadForm.restaurantName) return;
-    addDemoLead(leadForm);
+    try{
+      const res=await fetch("/api/auth/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(leadForm)});
+      if(!res.ok){alert((await res.json()).error);return}
+    }catch{alert("Request not submitted. Check your connection.");return}
     setLeadSubmitted(true);
     setLeadForm({
       name: "",
@@ -544,21 +547,21 @@ export default function MarketingHomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <ScrollReveal className="text-center max-w-2xl mx-auto mb-12">
             <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#247634] mb-2">
-              200+ Ecosystem Integrations
+              Integration availability
             </p>
             <h2 className="text-3xl sm:text-4xl font-extrabold text-[#0B2317] tracking-[-0.025em]">
-              Connects with every aggregator, payment &amp; accounting tool.
+              Check payments, delivery and accounting options.
             </h2>
           </ScrollReveal>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
             {[
-              { name: "Swiggy", tag: "Auto Orders & Menu", color: "bg-orange-50 text-orange-700 border-orange-200" },
-              { name: "Zomato", tag: "Live KOT & OTP", color: "bg-amber-50 text-amber-800 border-amber-200" },
+              { name: "Swiggy", tag: "Unavailable", color: "bg-orange-50 text-orange-700 border-orange-200" },
+              { name: "Zomato", tag: "Unavailable", color: "bg-amber-50 text-amber-800 border-amber-200" },
               { name: "Razorpay", tag: "UPI & Card Links", color: "bg-sky-50 text-sky-700 border-sky-200" },
-              { name: "PhonePe", tag: "Dynamic QR Pay", color: "bg-lavender-50 text-lavender-600 border-lavender-200" },
-              { name: "Tally Prime", tag: "GST Accounting Sync", color: "bg-[#EFF8E2] text-[#247634] border-[#C6E2B3]" },
-              { name: "WhatsApp API", tag: "Digital Bills & CRM", color: "bg-emerald-50 text-emerald-800 border-emerald-200" },
+              { name: "PhonePe", tag: "Unavailable", color: "bg-lavender-50 text-lavender-600 border-lavender-200" },
+              { name: "Tally Prime", tag: "Unavailable", color: "bg-[#EFF8E2] text-[#247634] border-[#C6E2B3]" },
+              { name: "WhatsApp API", tag: "Unavailable", color: "bg-emerald-50 text-emerald-800 border-emerald-200" },
             ].map((intg, idx) => (
               <ScrollReveal key={intg.name} delay={idx * 60} direction="scale">
                 <div className="p-5 rounded-2xl border border-[#DCECC9] bg-[#F9FDF5] hover:bg-white hover:border-[#38AA4C] hover:shadow-elevated hover:-translate-y-1.5 transition-all duration-200 text-center flex flex-col items-center justify-center gap-2.5 h-full">
@@ -732,7 +735,7 @@ export default function MarketingHomePage() {
                   See DinePulse live with your own restaurant menu.
                 </h2>
                 <p className="text-emerald-100/80 text-sm sm:text-base leading-relaxed">
-                  Our restaurant specialists will walk you through POS billing, KDS, Swiggy/Zomato sync, and hardware setup in 20 minutes.
+                  Our restaurant specialists will walk you through POS billing, KDS, online ordering, and hardware setup in 20 minutes.
                 </p>
               </div>
 
@@ -805,9 +808,9 @@ export default function MarketingHomePage() {
                       />
                       <input
                         type="email"
-                        value={leadForm.email}
+                        required value={leadForm.email}
                         onChange={(e) => setLeadForm({ ...leadForm, email: e.target.value })}
-                        placeholder="Email Address"
+                        placeholder="Email Address *"
                         className="w-full px-4 py-3 rounded-xl border border-[#CFE4BE] bg-white text-sm text-[#0B2317] focus:outline-none focus:border-[#2E9240] focus:ring-2 focus:ring-[#2E9240]/15"
                       />
                       <input

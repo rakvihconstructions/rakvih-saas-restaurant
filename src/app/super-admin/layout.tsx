@@ -53,7 +53,7 @@ export default function SuperAdminLayout({ children }: { children: React.ReactNo
 
   return (
     <AdminSidebar
-      brandTitle="DinePulse HQ"
+      brandTitle="Rakvih Software HQ"
       brandSubtitle="Super Admin Console"
       groups={groups}
       userName="Devendran V."

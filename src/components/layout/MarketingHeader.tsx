@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { label: "Integrations", href: "/integrations" },
   { label: "Pricing", href: "/pricing" },
   { label: "Contact", href: "/contact" },
+  { label:"Login", href:"/login" },
 ];
 
 export function MarketingHeader() {
@@ -96,14 +97,8 @@ export function MarketingHeader() {
             })}
           </nav>
 
-          {/* Right CTAs */}
+          {/* Right CTA */}
           <div className="hidden lg:flex items-center gap-2.5">
-            <Link
-              href="/login"
-              className="px-4 py-2.5 rounded-full text-sm font-bold text-emerald-50 hover:text-white bg-white/[0.07] hover:bg-white/[0.14] border border-emerald-200/20 transition"
-            >
-              Login
-            </Link>
             <Link
               href="/contact"
               className="btn-shimmer group inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-sm font-extrabold text-[#072013] bg-gradient-to-r from-[#7CE88F] via-[#5CD975] to-[#43C45B] hover:brightness-105 shadow-[0_10px_28px_-6px_rgba(92,217,117,0.55)] ring-1 ring-white/40 transition"
@@ -116,10 +111,10 @@ export function MarketingHeader() {
           {/* Mobile Toggle */}
           <div className="flex lg:hidden items-center gap-2">
             <Link
-              href="/login"
-              className="px-3.5 py-1.5 rounded-full text-xs font-bold text-emerald-50 bg-white/10 border border-emerald-300/20"
+              href="/contact"
+              className="px-3.5 py-1.5 rounded-full text-xs font-extrabold text-[#072013] bg-gradient-to-r from-[#7CE88F] to-[#43C45B]"
             >
-              Login
+              Free Demo
             </Link>
             <button
               type="button"
@@ -161,13 +156,6 @@ export function MarketingHeader() {
                 className="w-full py-3 rounded-full bg-gradient-to-r from-[#7CE88F] to-[#43C45B] text-[#072013] text-center text-sm font-extrabold shadow-brand"
               >
                 Book a Free Demo
-              </Link>
-              <Link
-                href="/login"
-                onClick={() => setMobileOpen(false)}
-                className="w-full py-3 rounded-full bg-white/[0.08] border border-emerald-300/20 text-emerald-50 text-center text-sm font-bold"
-              >
-                Partner Login
               </Link>
             </div>
           </div>

@@ -22,7 +22,7 @@ export default function LiveOrderTrackingPage() {
   const [submitted, setSubmitted] = useState(false);
 
   const orderId = typeof params?.orderId === "string" ? params.orderId : "";
-  const order = orders.find((o) => o.id === orderId) || orders[0];
+  const order = orders.find((o) => o.id === orderId);
 
   if (!order) {
     return (
@@ -33,10 +33,10 @@ export default function LiveOrderTrackingPage() {
             <h1 className="text-xl font-extrabold text-[#16212E]">No Active Order Found</h1>
             <p className="text-sm text-[#64748B]">Place an order from POS, QR Menu, or Storefront to track it live here.</p>
             <Link
-              href="/portal"
+              href="/"
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#2E9240] text-white text-xs font-extrabold"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Back to Hub
+              <ArrowLeft className="w-3.5 h-3.5" /> Back to Home
             </Link>
           </div>
         </main>
@@ -70,7 +70,7 @@ export default function LiveOrderTrackingPage() {
             </span>
           </div>
           <h1 className="text-2xl font-extrabold text-[#16212E]">Token #{order.tokenNumber}</h1>
-          <p className="text-xs text-[#5A6B62]">Order {order.orderNumber} · Live synced with Kitchen Display</p>
+          <p className="text-xs text-[#5A6B62]">Order {order.orderNumber} · {order.paymentStatus==="paid"?"Paid":"Payment pending"}</p>
         </div>
 
         <div className="bg-white rounded-3xl p-5 border border-[#E6F1E0] shadow-soft space-y-3">

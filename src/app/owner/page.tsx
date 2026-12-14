@@ -19,11 +19,21 @@ export default function OwnerDashboardPage() {
   const { orders, menuItems, customers, currentBrandOutlet } = usePos();
   const [range, setRange] = useState("Last 30 Days");
 
-  const validOrders = orders.filter((o) => o.status !== "cancelled");
-  const liveSales = validOrders.reduce((s, o) => s + o.total, 0);
-  const avgBill = validOrders.length ? Math.round(liveSales / validOrders.length) : 296;
-  const recentOrders = validOrders.slice(0, 4);
-  const topItems = menuItems.slice(0, 4);
+  const days=range==="Today"?1:range==="Last 7 Days"?7:30;
+  const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-days+1);
+  const validOrders=orders.filter(o=>o.status!=="cancelled"&&o.createdAt>=start.getTime());
+  const paid=validOrders.filter(o=>o.paymentStatus==="paid");
+  const liveSales=paid.reduce((sum,o)=>sum+o.total,0);
+  const avgBill=paid.length?Math.round(liveSales/paid.length):0;
+  const recentOrders=validOrders.slice(0,4);
+  const units=new Map<string,number>();
+  validOrders.forEach(o=>o.items.forEach(i=>units.set(i.menuItemId,(units.get(i.menuItemId)||0)+i.quantity)));
+  const topItems=menuItems.filter(i=>units.has(i.id)).sort((a,b)=>units.get(b.id)!-units.get(a.id)!).slice(0,4);
+  const series=Array.from({length:days},(_,i)=>{
+   const date=new Date(start);date.setDate(date.getDate()+i);
+   return {label:date.toLocaleDateString("en-IN",{day:"numeric",month:"short"}),amount:paid.filter(o=>new Date(o.createdAt).toDateString()===date.toDateString()).reduce((s,o)=>s+o.total,0)};
+  });
+  const peak=Math.max(1,...series.map(v=>v.amount));
 
   const statusPill = (status: string) => {
     if (status === "completed" || status === "bumped")
@@ -35,6 +45,10 @@ export default function OwnerDashboardPage() {
 
   return (
     <div className="space-y-6">
+      {currentBrandOutlet?.status==="trial"&&<div className="flex flex-wrap items-center gap-4 rounded-2xl bg-green-50 p-4 text-sm text-green-900">
+        <strong>Set up your restaurant</strong><Link className="underline" href="/owner/menu">Add dishes</Link>
+        <Link className="underline" href="/owner/settings">Set taxes and publish your website</Link><Link className="underline" href="/owner/staff">Invite staff</Link><Link className="underline" href="/pos">Open POS</Link>
+      </div>}
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -64,8 +78,8 @@ export default function OwnerDashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard
           label="Total Orders"
-          value={240 + validOrders.length}
-          subtext="+12% vs last period"
+          value={validOrders.length}
+          subtext="Excludes cancellations"
           subtextTone="positive"
           icon={ShoppingBag}
           iconBg="bg-[#B8F0CB]"
@@ -74,8 +88,8 @@ export default function OwnerDashboardPage() {
         />
         <StatCard
           label="Total Revenue"
-          value={`₹${(48750 + liveSales).toLocaleString("en-IN")}`}
-          subtext="+18% vs last period"
+          value={`₹${(liveSales).toLocaleString("en-IN")}`}
+          subtext="Payments received"
           subtextTone="positive"
           icon={IndianRupee}
           iconBg="bg-[#FDE293]"
@@ -83,9 +97,9 @@ export default function OwnerDashboardPage() {
           sparkColor="gold"
         />
         <StatCard
-          label="Active Customers"
-          value={(1240 + customers.length).toLocaleString("en-IN")}
-          subtext="+10% repeat diners"
+          label="Customers"
+          value={(customers.length).toLocaleString("en-IN")}
+          subtext="Saved customer profiles"
           subtextTone="positive"
           icon={Users}
           iconBg="bg-[#D4C5FF]"
@@ -95,7 +109,7 @@ export default function OwnerDashboardPage() {
         <StatCard
           label="Avg Order Value"
           value={`₹${avgBill}`}
-          subtext="+8% basket growth"
+          subtext="Paid orders"
           subtextTone="positive"
           icon={Star}
           iconBg="bg-[#B6F2D9]"
@@ -117,88 +131,13 @@ export default function OwnerDashboardPage() {
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#1EA84B]" /> Revenue
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#B4ECC4]" /> Orders
-              </span>
             </div>
           </div>
-
-          <div className="w-full overflow-x-auto">
-            <svg viewBox="0 0 640 220" className="w-full min-w-[460px] h-56" role="img" aria-label="Sales trend chart">
-              <defs>
-                <linearGradient id="salesArea" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#28B457" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#28B457" stopOpacity="0.02" />
-                </linearGradient>
-              </defs>
-              {/* Grid lines */}
-              {[30, 75, 120, 165, 195].map((y, idx) => (
-                <g key={y}>
-                  <line x1="42" y1={y} x2="625" y2={y} stroke="#EEF5EA" strokeWidth="1" />
-                  <text x="34" y={y + 4} textAnchor="end" fontSize="10" fill="#8AA092" fontWeight="600">
-                    {["40k", "30k", "20k", "10k", "0"][idx]}
-                  </text>
-                </g>
-              ))}
-
-              {/* Smooth Area Fill */}
-              <path
-                d="M50 172 C95 145, 130 132, 170 148 C215 162, 245 112, 290 128 C335 144, 365 92, 410 104 C455 116, 485 68, 535 52 C575 40, 600 66, 620 58 L620 195 L50 195 Z"
-                fill="url(#salesArea)"
-              />
-              {/* Smooth Curve */}
-              <path
-                d="M50 172 C95 145, 130 132, 170 148 C215 162, 245 112, 290 128 C335 144, 365 92, 410 104 C455 116, 485 68, 535 52 C575 40, 600 66, 620 58"
-                fill="none"
-                stroke="#1EA84B"
-                strokeWidth="3"
-                strokeLinecap="round"
-              />
-              {/* Data Dots */}
-              {[
-                [50, 172],
-                [112, 139],
-                [170, 148],
-                [235, 126],
-                [290, 128],
-                [355, 108],
-                [410, 104],
-                [472, 79],
-                [535, 52],
-                [620, 58],
-              ].map(([cx, cy], i) => (
-                <circle
-                  key={i}
-                  cx={cx}
-                  cy={cy}
-                  r="4.5"
-                  fill="#FFFFFF"
-                  stroke="#1EA84B"
-                  strokeWidth="2.5"
-                />
-              ))}
-
-              {/* X-Axis Labels */}
-              {[
-                { x: 50, label: "Nov 10" },
-                { x: 192, label: "Nov 17" },
-                { x: 335, label: "Nov 24" },
-                { x: 478, label: "Dec 01" },
-                { x: 615, label: "Dec 08" },
-              ].map((tick) => (
-                <text
-                  key={tick.label}
-                  x={tick.x}
-                  y="214"
-                  textAnchor="middle"
-                  fontSize="10"
-                  fill="#6D8276"
-                  fontWeight="600"
-                >
-                  {tick.label}
-                </text>
-              ))}
-            </svg>
+          <div className="h-56 flex items-end gap-1 border-b pb-1">
+           {series.map((v,i)=><div key={v.label} title={v.label+" · ₹"+v.amount} className="flex-1 h-full flex flex-col justify-end items-center gap-1">
+            <div className="w-full max-w-20 bg-gradient-to-t from-green-200 to-green-600 rounded-t-md" style={{height:(v.amount/peak*85)+"%"}}/>
+            <span className="text-[10px] h-4 whitespace-nowrap">{i%Math.ceil(days/5)===0?v.label:""}</span>
+           </div>)}
           </div>
         </div>
 
@@ -290,7 +229,7 @@ export default function OwnerDashboardPage() {
                     {item.name}
                   </p>
                   <p className="text-[11px] font-semibold text-[#7A9183] mt-0.5">
-                    {124 - idx * 18} orders
+                    {units.get(item.id)} sold
                   </p>
                 </div>
               </div>

@@ -183,28 +183,29 @@ function CaptainWorkspace({
     setCustomizingItem(null);
   };
 
-  const handleSendKot = () => {
+  const handleSendKot = async () => {
     if (!currentTable || cart.length === 0) return;
 
     if (activeOrder) {
-      appendItemsToOrder(activeOrder.id, cart);
+      if(!await appendItemsToOrder(activeOrder.id, cart))return;
       notify(`Additional KOT (${cart.reduce((s, c) => s + c.quantity, 0)} items) appended to ${currentTable.number} → KDS!`);
     } else {
-      const ord = createOrder({
+      const ord = await createOrder({
         type: "dine-in",
         channel: "Captain",
         tableId: currentTable.id,
         tableNumber: currentTable.number,
         items: cart,
       });
+      if(!ord)return;
       notify(`KOT #${ord.tokenNumber} fired for ${currentTable.number} → KDS!`);
     }
     setCart([]);
   };
 
-  const handleCollectPayment = () => {
+  const handleCollectPayment = async () => {
     if (!activeOrder || !currentTable) return;
-    settleOrder(activeOrder.id, settleMode);
+    if(!await settleOrder(activeOrder.id, settleMode))return;
     notify(`Settled ₹${activeOrder.total} via ${settleMode} for ${currentTable.number}!`);
     setSettleModalOpen(false);
     setActiveTable(null);

@@ -408,7 +408,7 @@ function CloudKitchenKdsVisual({ className }: { className: string }) {
       <div className="grid grid-cols-3 gap-2.5 my-3 flex-1">
         {[
           {
-            source: "Swiggy",
+            source: "Counter",
             badge: "bg-orange-50 text-orange-700 border-orange-200",
             kot: "#SW-882",
             items: ["2× Dum Biryani", "1× Mirchi Salan"],
@@ -416,7 +416,7 @@ function CloudKitchenKdsVisual({ className }: { className: string }) {
             otp: "OTP 4821",
           },
           {
-            source: "Zomato",
+            source: "Direct",
             badge: "bg-amber-50 text-amber-800 border-amber-200",
             kot: "#ZM-391",
             items: ["1× Hakka Noodles", "1× Chilli Paneer"],
@@ -461,7 +461,7 @@ function CloudKitchenKdsVisual({ className }: { className: string }) {
       </div>
 
       <div className="flex items-center justify-between text-[10px] font-bold text-[#3B5946] bg-white/90 border border-[#E2EFD6] rounded-xl px-3 py-1.5">
-        <span>1-Click Stock Toggle Syncs Swiggy &amp; Zomato Instantly</span>
+        <span>Manage menu availability from your dashboard</span>
         <span className="text-[#2E9240] font-extrabold">3 Stations Live</span>
       </div>
     </div>

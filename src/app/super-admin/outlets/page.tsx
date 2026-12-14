@@ -29,7 +29,7 @@ function slugify(value: string) {
 }
 
 export default function SuperAdminOutletsPage() {
-  const { brandOutlets, addBrandOutlet, toggleBrandOutletStatus } = usePos();
+  const { brandOutlets, toggleBrandOutletStatus } = usePos();
   const [search, setSearch] = useState("");
   const [showNew, setShowNew] = useState(false);
   const [invoiceOutlet, setInvoiceOutlet] = useState<BrandOutlet | null>(null);
@@ -57,9 +57,6 @@ export default function SuperAdminOutletsPage() {
       b.slug.toLowerCase().includes(search.toLowerCase())
   );
 
-  const getResolvedKey = (o: BrandOutlet) =>
-    o.workspaceKey || BRAND_APPEARANCE_BY_SLUG[o.slug]?.contactHandle || `${o.slug}-hq`;
-
   const handleCopyText = (field: string, value: string) => {
     navigator.clipboard?.writeText(value).catch(() => {});
     setCopiedField(field);
@@ -69,81 +66,40 @@ export default function SuperAdminOutletsPage() {
   const buildWelcomeMessage = (o: BrandOutlet) => {
     const origin =
       typeof window !== "undefined" ? window.location.origin : "https://dinepulse.in";
-    const key = getResolvedKey(o);
+
     const hasWebsite = o.addons.includes("Online Storefront");
     return [
-      `Welcome to DinePulse POS — ${o.brandName} (${o.outletName})`,
+      `Welcome to Rakvih POS — ${o.brandName} (${o.outletName})`,
       ``,
-      `Your restaurant workspace & admin credentials are ready:`,
+      `Your restaurant workspace is ready.`,
       `• Login Portal: ${origin}/login`,
       `• Outlet Slug: ${o.slug}`,
-      `• Workspace Key: ${key}`,
+      `• Owner email: ${o.ownerEmail||""}`,
       `• Active Plan: ${o.plan}`,
       hasWebsite ? `• Branded Website & Direct Ordering: ${origin}/r/${o.slug}` : `• Direct Ordering Website: Upgrade to Growth Suite to activate`,
       ``,
-      `Sign in at /login using your Outlet Slug and Workspace Key to access your Owner Admin Panel, POS, and Staff Portals.`,
+      `Use your email invitation to choose a password or sign in with your existing owner account.`,
     ].join("\n");
   };
 
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!form.brandName || !form.outletName) return;
-
-    const defaultAddons =
-      form.plan === "Enterprise"
-        ? [
-            "KDS",
-            "Captain App",
-            "QR Ordering",
-            "Online Storefront",
-            "Self-Order Kiosk",
-            "Swiggy/Zomato Sync",
-            "Inventory Pro",
-          ]
-        : form.plan === "Growth Suite"
-          ? ["KDS", "Captain App", "QR Ordering", "Online Storefront", "Swiggy/Zomato Sync"]
-          : ["Token Display"];
-
-    const created = addBrandOutlet({
-      brandName: form.brandName,
-      outletName: form.outletName,
-      ownerEmail: form.ownerEmail.trim() || undefined,
-      slug: slugify(form.slug || form.brandName),
-      workspaceKey: form.workspaceKey.trim() || undefined,
-      customDomain: form.customDomain.trim(),
-      city: form.city,
-      outletType: form.outletType,
-      plan: form.plan,
-      theme: form.theme,
-      status: "active",
-      renewalDate: "10 Dec 2027",
-      annualFee: form.plan === "Enterprise" ? 28000 : form.plan === "Growth Suite" ? 18000 : 10000,
-      paymentStatus: "paid",
-      addons: defaultAddons,
-    });
-
-    setForm({
-      brandName: "",
-      outletName: "",
-      ownerEmail: "",
-      slug: "",
-      workspaceKey: "",
-      customDomain: "",
-      city: "",
-      outletType: "Fine Dine",
-      plan: "Growth Suite",
-      theme: "crimson",
-    });
-    setSlugEdited(false);
-    setShowNew(false);
-    setCredentialsOutlet(created);
+  const [saving,setSaving]=useState(false);
+  const handleCreate=async(e:React.FormEvent)=>{
+    e.preventDefault();if(saving)return;
+    if(!confirm("Grant "+form.ownerEmail+" owner access to this outlet?"))return;
+    setSaving(true);
+    try{
+     const res=await fetch("/api/admin/approve-lead",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...form,direct:true})});
+     const data=await res.json();
+     if(!res.ok)return alert(data.error);
+     location.reload();
+    }catch{alert("Could not confirm provisioning. Check the sales page.")}finally{setSaving(false)}
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Brands & Outlets"
-        description="Provision new restaurant brands, generate private Owner Admin credentials, and manage their direct ordering website URL."
+        description="Provision new restaurant brands, generate private owner invitations, and manage their direct ordering website URL."
         action={
           <button
             onClick={() => setShowNew(true)}
@@ -310,7 +266,7 @@ export default function SuperAdminOutletsPage() {
             />
             <input
               type="email"
-              placeholder="Owner Email (for credentials)"
+              placeholder="Owner email" required
               value={form.ownerEmail}
               onChange={(e) => setForm({ ...form, ownerEmail: e.target.value })}
               className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
@@ -340,14 +296,14 @@ export default function SuperAdminOutletsPage() {
             onChange={(e) => setForm({ ...form, plan: e.target.value as BrandOutlet["plan"] })}
             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white"
           >
-            <option value="Core POS">Core POS (₹10,000/yr — POS + Owner + Token only)</option>
+            <option value="Core POS">Core POS (₹10,000/yr — POS + Owner)</option>
             <option value="Growth Suite">Growth Suite (₹18,000/yr — + Website, KDS, Captain, QR, CRM)</option>
             <option value="Enterprise">Enterprise (₹28,000/yr — All Portals + Kiosk + Inventory Pro)</option>
           </select>
 
           <div className="p-3.5 rounded-xl bg-gray-50 border border-gray-200 space-y-2.5">
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500">
-              Website URL &amp; Owner Login Key
+              Restaurant website address
             </p>
             <div className="flex items-center rounded-xl border border-gray-200 bg-white overflow-hidden">
               <span className="px-3 py-2 bg-gray-100 text-xs font-mono text-gray-500 border-r border-gray-200">
@@ -364,51 +320,14 @@ export default function SuperAdminOutletsPage() {
                 className="flex-1 px-3 py-2 text-xs font-mono focus:outline-none"
               />
             </div>
-            <input
-              placeholder="Custom Workspace Key (leave blank to auto-generate)"
-              value={form.workspaceKey}
-              onChange={(e) => setForm({ ...form, workspaceKey: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-mono"
-            />
-            <input
-              placeholder="Custom Domain (optional, e.g. order.royalbiryani.in)"
-              value={form.customDomain}
-              onChange={(e) => setForm({ ...form, customDomain: e.target.value })}
-              className="w-full px-3 py-2 rounded-xl border border-gray-200 bg-white text-xs font-mono"
-            />
-            <div>
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500 mb-1.5">
-                Website Brand Theme
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {(Object.keys(BRAND_THEMES) as BrandTheme[]).map((themeKey) => {
-                  const t = BRAND_THEMES[themeKey];
-                  const selected = form.theme === themeKey;
-                  return (
-                    <button
-                      key={themeKey}
-                      type="button"
-                      onClick={() => setForm({ ...form, theme: themeKey })}
-                      className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-left text-xs font-bold transition ${
-                        selected
-                          ? "border-ink-950 bg-white ring-2 ring-ink-950/15 text-ink-950"
-                          : "border-gray-200 bg-white text-gray-600 hover:border-gray-300"
-                      }`}
-                    >
-                      <span className={`w-3.5 h-3.5 rounded-full shrink-0 ${t.swatch}`} />
-                      <span className="truncate">{t.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <p className="text-xs text-slate-500">New owners receive a private email invitation. Existing owners can switch between their assigned outlets.</p>
           </div>
 
           <button
             type="submit"
             className="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-brand"
           >
-            Provision Outlet &amp; Generate Credentials
+            {saving?"Creating…":"Create outlet and grant access"}
           </button>
         </form>
       </Modal>
@@ -429,7 +348,7 @@ export default function SuperAdminOutletsPage() {
                   {credentialsOutlet.brandName} — {credentialsOutlet.outletName}
                 </p>
                 <p className="text-emerald-700 mt-0.5">
-                  Share these credentials with the restaurant owner so they can log in at{" "}
+                  Share these details with the restaurant owner so they can log in at{" "}
                   <span className="font-mono font-bold">/login</span> and manage their isolated POS,
                   Owner Panel, and Branded Website.
                 </p>
@@ -445,8 +364,8 @@ export default function SuperAdminOutletsPage() {
                 },
                 {
                   id: "key",
-                  label: "Workspace Key",
-                  value: getResolvedKey(credentialsOutlet),
+                  label: "Owner email",
+                  value: credentialsOutlet.ownerEmail||"Unassigned",
                 },
                 {
                   id: "login",

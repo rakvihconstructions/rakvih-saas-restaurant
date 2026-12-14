@@ -83,12 +83,14 @@ function PosBillingWorkspace({
     createOrder,
     settleOrder,
     mergeTables,
-    simulateAggregatorOrder,
+    appendItemsToOrder,
+
   } = usePos();
 
   const [posView, setPosView] = useState<"menu" | "customers">("menu");
   const [orderType, setOrderType] = useState<OrderType>("dine-in");
-  const [selectedTableId, setSelectedTableId] = useState<string>("t-2");
+  const [selectedTableId, setSelectedTableId] = useState<string>(tables.find(t=>!t.activeOrderId)?.id||tables[0]?.id||"");
+  const [pendingId,setPendingId]=useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [vegOnly, setVegOnly] = useState(false);
@@ -159,10 +161,8 @@ function PosBillingWorkspace({
     : [];
 
   const selectedTable = tables.find((t) => t.id === selectedTableId);
-  const activeTableOrder =
-    orderType === "dine-in" && selectedTable?.activeOrderId
-      ? orders.find((o) => o.id === selectedTable.activeOrderId)
-      : undefined;
+  const pendingBills=orders.filter(o=>o.type===orderType&&o.paymentStatus==="pending"&&o.status!=="cancelled"&&!o.offlineQueued);
+  const activeTableOrder=orderType==="dine-in"?orders.find(o=>o.id===selectedTable?.activeOrderId):pendingBills.find(o=>o.id===pendingId);
 
   const filteredMenu = menuItems.filter((m) => {
     if (!m.available) return false;
@@ -176,6 +176,7 @@ function PosBillingWorkspace({
     cart.find((c) => c.menuItemId === menuItemId)?.quantity || 0;
 
   const addToCart = (item: MenuItem) => {
+    if(orderType!=="dine-in"&&activeTableOrder)return showToast("Select New order to start another bill.");
     setCart((prev) => {
       const existing = prev.find((c) => c.menuItemId === item.id);
       if (existing) {
@@ -223,11 +224,11 @@ function PosBillingWorkspace({
   const displayItems = cart.length > 0 ? cart : activeTableOrder?.items || [];
   const totalItemCount = displayItems.reduce((s, i) => s + i.quantity, 0);
   const subtotal = displayItems.reduce((s, i) => s + i.price * i.quantity, 0);
-  const discountAmount = Math.round((subtotal * discountPercent) / 100);
+  const discountAmount = !cart.length && activeTableOrder && discountPercent===0 ? activeTableOrder.discountAmount : Math.round((subtotal * discountPercent) / 100);
   const taxable = Math.max(0, subtotal - discountAmount);
-  const cgst = Number((taxable * 0.025).toFixed(2));
-  const sgst = Number((taxable * 0.025).toFixed(2));
-  const packaging = orderType === "dine-in" ? 0 : 20;
+  const cgst = Number((taxable * ((currentBrandOutlet?.gstRate??5)/200)).toFixed(2));
+  const sgst = Number((taxable * ((currentBrandOutlet?.gstRate??5)/200)).toFixed(2));
+  const packaging = !cart.length && activeTableOrder ? activeTableOrder.packagingCharge : orderType === "dine-in" ? 0 : 20;
   const grandTotal = Math.round(taxable + cgst + sgst + packaging);
 
   const applyCoupon = () => {
@@ -249,12 +250,20 @@ function PosBillingWorkspace({
     setShowVoucherInput(false);
   };
 
-  const handleGenerateKot = () => {
+  const handleGenerateKot = async () => {
     if (cart.length === 0) {
       showToast("Add items to generate KOT");
       return;
     }
-    const created = createOrder({
+    if(orderType==="dine-in"&&!selectedTable)return showToast("Choose a table first.");
+    if(activeTableOrder){
+      if(orderType!=="dine-in")return showToast("Start a new order first.");
+      if(await appendItemsToOrder(activeTableOrder.id,cart,"POS")){
+        setCart([]);setDiscountPercent(0);showToast("Dishes added to the open bill.");
+      }
+      return;
+    }
+    const created = await createOrder({
       type: orderType,
       channel: "POS",
       tableId: orderType === "dine-in" ? selectedTable?.id : undefined,
@@ -268,17 +277,20 @@ function PosBillingWorkspace({
       paymentMode: "Unpaid",
       paymentStatus: "pending",
     });
+    if(!created)return;
     setCart([]);
     if (customerMode === "new" && customerName.trim()) {
       setCustomerName("");
       setCustomerPhone("");
     }
-    showToast(`KOT #${created.tokenNumber} sent to Kitchen Display (KDS)!`);
+    showToast(created.offlineQueued?"Queued offline":`KOT #${created.tokenNumber} sent to Kitchen Display (KDS)!`);
   };
 
-  const handleSettleAndPrint = () => {
+  const handleSettleAndPrint = async () => {
+    if(orderType==="dine-in"&&!selectedTable)return showToast("Choose a table first.");
+    if(cart.length&&activeTableOrder)return showToast("Send the new dishes to the kitchen before settling the running bill.");
     if (cart.length > 0) {
-      const created = createOrder({
+      const created = await createOrder({
         type: orderType,
         channel: "POS",
         tableId: orderType === "dine-in" ? selectedTable?.id : undefined,
@@ -292,9 +304,7 @@ function PosBillingWorkspace({
         paymentMode,
         paymentStatus: "paid",
       });
-      if (orderType === "dine-in" && created.tableId) {
-        settleOrder(created.id, paymentMode, discountAmount);
-      }
+      if(!created)return;
       setReceiptOrder(created);
       setCart([]);
       setDiscountPercent(0);
@@ -302,12 +312,13 @@ function PosBillingWorkspace({
         setCustomerName("");
         setCustomerPhone("");
       }
-      showToast(`Settled via ${paymentMode} & synced to CRM + thermal bill!`);
+      showToast(created.offlineQueued?"Queued offline":`Settled via ${paymentMode} & synced to CRM + thermal bill!`);
     } else if (activeTableOrder) {
-      settleOrder(activeTableOrder.id, paymentMode, discountAmount);
-      setReceiptOrder({ ...activeTableOrder, paymentMode, paymentStatus: "paid", total: grandTotal });
+      const settled=await settleOrder(activeTableOrder.id,paymentMode,discountAmount);
+      if(!settled)return;
+      setReceiptOrder(settled);
       setDiscountPercent(0);
-      showToast(`Table ${selectedTable?.number} settled via ${paymentMode}!`);
+      setPendingId("");showToast(`Bill ${settled.orderNumber} settled via ${paymentMode}!`);
     } else {
       showToast("No items to settle");
     }
@@ -417,15 +428,6 @@ function PosBillingWorkspace({
             <span className="hidden sm:inline">Scan Item</span>
           </button>
           <button
-            onClick={() => {
-              const ord = simulateAggregatorOrder(Math.random() > 0.5 ? "Swiggy" : "Zomato");
-              showToast(`Incoming ${ord.channel} Order #${ord.tokenNumber} pushed to KDS!`);
-            }}
-            className="hidden xl:inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#FFF7E6] text-[#B46900] border border-[#F5D799] text-xs font-bold hover:bg-[#FEF0D1] transition"
-          >
-            <Sparkles className="w-3.5 h-3.5" /> + Swiggy/Zomato
-          </button>
-          <button
             onClick={toggleOfflineMode}
             className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold border transition ${
               offlineMode
@@ -438,8 +440,8 @@ function PosBillingWorkspace({
           </button>
           {offlineCount > 0 && (
             <button
-              onClick={() => {
-                const n = syncOfflineOrders();
+              onClick={async () => {
+                const n = await syncOfflineOrders();
                 showToast(`Synced ${n} offline order(s) to cloud!`);
               }}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#2E9240] text-white text-xs font-bold"
@@ -684,7 +686,7 @@ function PosBillingWorkspace({
                       return (
                         <button
                           key={t}
-                          onClick={() => setOrderType(t)}
+                          onClick={() => {setOrderType(t);setPendingId("");setDiscountPercent(0)}}
                           className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold capitalize transition ${
                             active
                               ? "bg-[#CFC5FF] text-[#2B1D73] shadow-xs"
@@ -987,7 +989,7 @@ function PosBillingWorkspace({
                 {(["dine-in", "takeaway", "delivery"] as OrderType[]).map((t) => (
                   <button
                     key={t}
-                    onClick={() => setOrderType(t)}
+                    onClick={() => {setOrderType(t);setPendingId("");setDiscountPercent(0)}}
                     className={`py-1.5 rounded-full text-xs font-extrabold capitalize transition ${
                       orderType === t
                         ? "bg-[#3C28A8] text-white shadow-xs"
@@ -1076,6 +1078,13 @@ function PosBillingWorkspace({
                   </div>
                 )}
 
+                {orderType!=="dine-in"&&pendingBills.length>0&&(
+                 <select aria-label="Pending bills" value={pendingId} disabled={cart.length>0}
+                 onChange={e=>{setPendingId(e.target.value);setDiscountPercent(0)}}
+                 className="w-full rounded-2xl bg-white px-3 py-2 text-xs font-bold">
+                   <option value="">New order</option>
+                   {pendingBills.map(o=><option key={o.id} value={o.id}>{o.orderNumber} · {o.channel} · ₹{o.total}</option>)}
+                 </select>)}
                 {orderType === "dine-in" && (
                   <select
                     value={selectedTableId}
@@ -1098,7 +1107,7 @@ function PosBillingWorkspace({
                 <span>
                   {activeTableOrder && cart.length === 0
                     ? `Order ${activeTableOrder.orderNumber}`
-                    : `New Order · ${selectedTable?.number || orderType.toUpperCase()}`}
+                    : `New Order · ${(orderType==="dine-in"&&selectedTable?.number) || orderType.toUpperCase()}`}
                 </span>
                 <span>{totalItemCount} Items</span>
               </div>
@@ -1272,26 +1281,33 @@ function PosBillingWorkspace({
       {/* 80mm Thermal Receipt Preview Modal */}
       {receiptOrder && (
         <div className="fixed inset-0 z-50 bg-[#1D1645]/35 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-elevated space-y-4">
+          <div className="bg-white rounded-3xl max-w-sm max-h-[92vh] overflow-y-auto w-full p-6 shadow-elevated space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold uppercase text-[#268B3C]">✓ Cash Drawer Opened</span>
+              <span className="text-xs font-extrabold uppercase text-[#268B3C]">{receiptOrder.offlineQueued?"Provisional receipt · queued":receiptOrder.paymentStatus==="paid"?"Payment recorded":"Payment pending"}</span>
               <button onClick={() => setReceiptOrder(null)} className="p-1 rounded-lg hover:bg-slate-100">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="bg-[#F6FBF2] border border-dashed border-[#B7D9A8] rounded-xl p-4 font-mono text-xs text-ink-900 space-y-2">
+            <style>{`@media print{
+             body:has(#pos-receipt) *:not(:has(#pos-receipt)):not(#pos-receipt):not(#pos-receipt *){display:none!important}
+             body:has(#pos-receipt) *:has(#pos-receipt){display:block!important;position:static!important;padding:0!important;margin:0!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;box-shadow:none!important;background:white!important}
+             #pos-receipt{width:72mm!important;max-width:100%;color:black!important;background:white!important;padding:2mm!important;border:0!important}
+             @page{margin:3mm}
+            }`}</style>
+            <div id="pos-receipt" className="bg-[#F6FBF2] border border-dashed border-[#B7D9A8] rounded-xl p-4 font-mono text-xs text-ink-900 space-y-2">
               <div className="text-center border-b border-dashed border-[#B7D9A8] pb-2">
                 <p className="font-extrabold text-sm">
                   {currentBrandOutlet?.brandName?.toUpperCase() || "DINEPULSE KITCHEN"}
                 </p>
                 <p className="text-[10px]">{currentBrandOutlet?.outletName || "Koramangala, Bengaluru"}</p>
-                <p className="text-[10px]">GSTIN: 29AABCS1429B1Z5 | FSSAI: 11223344556677</p>
+                <p className="text-[10px]">{currentBrandOutlet?.gstin && "GSTIN "+currentBrandOutlet.gstin} {currentBrandOutlet?.fssai && " FSSAI "+currentBrandOutlet.fssai}</p>
               </div>
               <div className="flex justify-between text-[11px]">
                 <span>Bill: {receiptOrder.orderNumber}</span>
                 <span>Token: #{receiptOrder.tokenNumber}</span>
               </div>
+              <p>{new Date(receiptOrder.createdAt).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} · {receiptOrder.offlineQueued?"Provisional":receiptOrder.paymentStatus}</p>
               {receiptOrder.customerName && (
                 <div className="text-[11px]">
                   Guest: {receiptOrder.customerName}
@@ -1314,9 +1330,11 @@ function PosBillingWorkspace({
                   <span>₹{receiptOrder.subtotal}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>CGST 2.5% + SGST 2.5%</span>
+                  <span>CGST {(currentBrandOutlet?.gstRate??5)/2}% + SGST {(currentBrandOutlet?.gstRate??5)/2}%</span>
                   <span>₹{(receiptOrder.cgst + receiptOrder.sgst).toFixed(2)}</span>
                 </div>
+                {receiptOrder.discountAmount>0&&<p>Discount −₹{receiptOrder.discountAmount}</p>}
+                {receiptOrder.packagingCharge>0&&<p>Packaging ₹{receiptOrder.packagingCharge}</p>}
                 <div className="flex justify-between font-extrabold text-sm pt-1">
                   <span>TOTAL ({receiptOrder.paymentMode})</span>
                   <span>₹{receiptOrder.total}</span>
@@ -1343,7 +1361,7 @@ function PosBillingWorkspace({
       {/* Split Bill Modal */}
       {showSplitModal && (
         <div className="fixed inset-0 z-50 bg-[#1D1645]/35 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-elevated space-y-4">
+          <div className="bg-white rounded-3xl max-w-sm max-h-[92vh] overflow-y-auto w-full p-6 shadow-elevated space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-[#1E1548]">Split Bill Calculator</h3>
               <button onClick={() => setShowSplitModal(false)}>
@@ -1388,7 +1406,7 @@ function PosBillingWorkspace({
       {/* Merge Tables Modal */}
       {showMergeModal && (
         <div className="fixed inset-0 z-50 bg-[#1D1645]/35 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-elevated space-y-4">
+          <div className="bg-white rounded-3xl max-w-sm max-h-[92vh] overflow-y-auto w-full p-6 shadow-elevated space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-[#1E1548]">Merge Running Tables</h3>
               <button onClick={() => setShowMergeModal(false)}>
@@ -1421,8 +1439,8 @@ function PosBillingWorkspace({
                 ))}
               </select>
               <button
-                onClick={() => {
-                  const ok = mergeTables(mergeSrc, mergeTgt);
+                onClick={async () => {
+                  const ok = await mergeTables(mergeSrc, mergeTgt);
                   showToast(ok ? "Tables merged into one combined bill!" : "Select two distinct running tables");
                   setShowMergeModal(false);
                 }}

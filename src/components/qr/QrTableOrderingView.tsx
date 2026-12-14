@@ -1,4 +1,5 @@
 "use client";
+import {payOrder} from "@/lib/checkout";
 
 import React, { useEffect, useState } from "react";
 import {
@@ -106,7 +107,8 @@ export function QrTableOrderingView({ initialTableId }: QrTableOrderingViewProps
     }
   }, [matchedCustomer, guestName]);
 
-  const selectedTable = tables.find((t) => t.id === tableId) || tables[0];
+  const selectedTable = tables.find((t) => t.id === tableId);
+  if(!selectedTable||!currentBrandOutlet)return <p className="p-8">Scan a valid table QR code to order.</p>;
   const liveOrder = placedOrderId ? orders.find((o) => o.id === placedOrderId) : undefined;
   const brandName = currentBrandOutlet?.brandName || "Spice Route Kitchen";
   const outletName = currentBrandOutlet?.outletName || "Koramangala Flagship";
@@ -150,7 +152,7 @@ export function QrTableOrderingView({ initialTableId }: QrTableOrderingViewProps
   const subtotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
   const totalCount = cart.reduce((s, i) => s + i.quantity, 0);
 
-  const handlePlaceOrder = (e: React.FormEvent) => {
+  const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (cart.length === 0 || !selectedTable) return;
 
@@ -173,7 +175,7 @@ export function QrTableOrderingView({ initialTableId }: QrTableOrderingViewProps
       // ignore
     }
 
-    const ord = createOrder({
+    const ord = await createOrder({
       type: "dine-in",
       channel: "QR",
       tableId: selectedTable.id,
@@ -182,6 +184,7 @@ export function QrTableOrderingView({ initialTableId }: QrTableOrderingViewProps
       customerPhone: guestPhone.trim(),
       items: cart,
     });
+    if(!ord)return;
     setPlacedOrderId(ord.id);
     setCart([]);
     setShowCart(false);
@@ -279,7 +282,7 @@ export function QrTableOrderingView({ initialTableId }: QrTableOrderingViewProps
             </p>
             {liveOrder.paymentStatus === "pending" ? (
               <button
-                onClick={() => settleOrder(liveOrder.id, "UPI")}
+                onClick={() => payOrder(liveOrder.id)}
                 className="w-full py-2.5 rounded-full bg-[#2E9240] hover:bg-[#237432] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-brand"
               >
                 <CreditCard className="w-4 h-4" /> Pay Bill Now via UPI (₹{liveOrder.total})
@@ -491,7 +494,7 @@ export function QrTableOrderingView({ initialTableId }: QrTableOrderingViewProps
 
             <div className="pt-2 border-t border-[#E6F1E0] flex justify-between font-extrabold text-base text-[#16212E]">
               <span>Estimated Total (+5% GST)</span>
-              <span>₹{Math.round(subtotal * 1.05)}</span>
+              <span>₹{Math.round(subtotal * (1+(currentBrandOutlet?.gstRate??5)/100))}</span>
             </div>
 
             <button

@@ -9,10 +9,10 @@ export default function OwnerReportsPage() {
   const { orders } = usePos();
 
   const exportCsv = () => {
-    const headers = ["OrderNo,Channel,Type,Subtotal,Discount,CGST,SGST,Total,Payment,Status"];
+    const headers = ["OrderNo,Date,Channel,Type,Subtotal,Discount,CGST,SGST,Packaging,Total,Payment,PaymentStatus,Status"];
     const rows = orders.map(
       (o) =>
-        `${o.orderNumber},${o.channel},${o.type},${o.subtotal},${o.discountAmount},${o.cgst},${o.sgst},${o.total},${o.paymentMode},${o.status}`
+        `${o.orderNumber},${new Date(o.createdAt).toISOString()},${o.channel},${o.type},${o.subtotal},${o.discountAmount},${o.cgst},${o.sgst},${o.packagingCharge},${o.total},${o.paymentMode},${o.paymentStatus},${o.status}`
     );
     const blob = new Blob([[...headers, ...rows].join("\n")], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -47,7 +47,7 @@ export default function OwnerReportsPage() {
                 <th className="py-3 px-4">Channel</th>
                 <th className="py-3 px-4">Type</th>
                 <th className="py-3 px-4">Subtotal</th>
-                <th className="py-3 px-4">GST (5%)</th>
+                <th className="py-3 px-4">GST</th>
                 <th className="py-3 px-4">Total</th>
                 <th className="py-3 px-4">Payment</th>
                 <th className="py-3 px-4">Status</th>
@@ -62,9 +62,9 @@ export default function OwnerReportsPage() {
                   </td>
                   <td className="py-3 px-4 capitalize text-gray-600">{o.type}</td>
                   <td className="py-3 px-4">₹{o.subtotal}</td>
-                  <td className="py-3 px-4 text-gray-500">₹{(o.cgst + o.sgst).toFixed(1)}</td>
+                  <td className="py-3 px-4 text-gray-500">₹{(o.cgst + o.sgst).toFixed(2)}</td>
                   <td className="py-3 px-4 font-extrabold">₹{o.total}</td>
-                  <td className="py-3 px-4 text-xs font-bold">{o.paymentMode}</td>
+                  <td className="py-3 px-4 text-xs font-bold">{o.paymentMode} · {o.paymentStatus}</td>
                   <td className="py-3 px-4">
                     <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold uppercase">
                       {o.status}

@@ -3,55 +3,23 @@
 import React, { useState } from "react";
 import { Megaphone, Plus, CheckCircle2, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
-
-interface Announcement {
-  id: string;
-  title: string;
-  body: string;
-  audience: "All Outlets" | "Growth Suite & Enterprise" | "Enterprise Only";
-  createdAt: string;
-  active: boolean;
-}
-
-const INITIAL_ANNOUNCEMENTS: Announcement[] = [
-  {
-    id: "ann-1",
-    title: "GST E-Invoicing Schema v1.2 Live",
-    body: "All Enterprise & Growth outlets now automatically include updated HSN codes on 80mm thermal and PDF bills.",
-    audience: "All Outlets",
-    createdAt: "Today, 10:00 AM",
-    active: true,
-  },
-  {
-    id: "ann-2",
-    title: "Direct Storefront Custom Domain SSL Auto-Renewal",
-    body: "Custom restaurant domains connected via CNAME now auto-renew SSL certificates with zero downtime.",
-    audience: "Growth Suite & Enterprise",
-    createdAt: "2 days ago",
-    active: true,
-  },
-];
+import { usePos } from "@/context/PosContext";
+import { PlatformAnnouncement } from "@/types/pos";
 
 export default function SuperAdminAnnouncementsPage() {
-  const [items, setItems] = useState<Announcement[]>(INITIAL_ANNOUNCEMENTS);
+  const { platformAnnouncements, addPlatformAnnouncement, deletePlatformAnnouncement } = usePos();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [audience, setAudience] = useState<Announcement["audience"]>("All Outlets");
+  const [audience, setAudience] = useState<PlatformAnnouncement["audience"]>("All Outlets");
 
   const handlePublish = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !body.trim()) return;
-    setItems((prev) => [
-      {
-        id: `ann-${Date.now()}`,
-        title: title.trim(),
-        body: body.trim(),
-        audience,
-        createdAt: "Just now",
-        active: true,
-      },
-      ...prev,
-    ]);
+    addPlatformAnnouncement({
+      title: title.trim(),
+      body: body.trim(),
+      audience,
+    });
     setTitle("");
     setBody("");
   };
@@ -85,7 +53,7 @@ export default function SuperAdminAnnouncementsPage() {
             <label className="block text-xs font-bold text-gray-600 mb-1">Target Audience</label>
             <select
               value={audience}
-              onChange={(e) => setAudience(e.target.value as Announcement["audience"])}
+              onChange={(e) => setAudience(e.target.value as PlatformAnnouncement["audience"])}
               className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white"
             >
               <option>All Outlets</option>
@@ -113,7 +81,7 @@ export default function SuperAdminAnnouncementsPage() {
         </form>
 
         <div className="lg:col-span-7 space-y-3">
-          {items.map((a) => (
+          {platformAnnouncements.map((a) => (
             <div
               key={a.id}
               className="bg-white rounded-2xl border border-gray-200/80 shadow-soft p-5 flex items-start justify-between gap-4"
@@ -128,11 +96,11 @@ export default function SuperAdminAnnouncementsPage() {
                 <h3 className="text-base font-extrabold text-ink-950">{a.title}</h3>
                 <p className="text-sm text-gray-600 leading-relaxed">{a.body}</p>
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 pt-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Live in Owner Consoles
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Synced to Supabase &amp; Owner Consoles
                 </span>
               </div>
               <button
-                onClick={() => setItems((prev) => prev.filter((x) => x.id !== a.id))}
+                onClick={() => deletePlatformAnnouncement(a.id)}
                 className="p-2 rounded-lg text-gray-400 hover:text-amber-700 hover:bg-amber-50 transition shrink-0"
                 aria-label="Delete announcement"
               >

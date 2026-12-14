@@ -58,8 +58,8 @@ const FEATURE_BLOCKS: {
     fit: "contain",
     metricTitle: "2.4s Avg Checkout",
     metricSub: "80mm Thermal & GST Compliant",
-    ctaLabel: "Try Live Billing Terminal",
-    ctaHref: "/pos",
+    ctaLabel: "Book a Billing Demo",
+    ctaHref: "/contact",
   },
   {
     id: "kitchen",
@@ -79,8 +79,8 @@ const FEATURE_BLOCKS: {
     imageAlt: "Stainless steel commercial kitchen setup with combi ovens and prep counters",
     metricTitle: "3+ Kitchen Stations",
     metricSub: "0 Missed KOTs · Live Token TV",
-    ctaLabel: "Launch Kitchen Display",
-    ctaHref: "/kds",
+    ctaLabel: "Request KDS Demo",
+    ctaHref: "/contact",
   },
   {
     id: "inventory",
@@ -100,8 +100,8 @@ const FEATURE_BLOCKS: {
     imageAlt: "Fresh culinary prep and raw ingredient portion control",
     metricTitle: "-6.4% Food Cost",
     metricSub: "Real-Time Gram-Level Deduction",
-    ctaLabel: "Open Owner Back-Office",
-    ctaHref: "/owner",
+    ctaLabel: "See Back-Office Demo",
+    ctaHref: "/contact",
   },
   {
     id: "direct-ordering",
@@ -120,8 +120,8 @@ const FEATURE_BLOCKS: {
     imageAlt: "Restaurant dining table with QR table-tent card, artisan Indian food, and tablet counter stand",
     metricTitle: "0% Commission",
     metricSub: "Direct Storefront + Table QR",
-    ctaLabel: "Explore Client Portal",
-    ctaHref: "/portal",
+    ctaLabel: "Request Direct Ordering Trial",
+    ctaHref: "/contact",
   },
   {
     id: "offline-owner",

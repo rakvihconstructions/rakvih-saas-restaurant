@@ -82,8 +82,8 @@ function KioskWorkspace({
   });
 
   const subtotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
-  const cgst = Number((subtotal * 0.025).toFixed(2));
-  const sgst = Number((subtotal * 0.025).toFixed(2));
+  const cgst = Number((subtotal * ((pairedOutlet.gstRate??5)/200)).toFixed(2));
+  const sgst = Number((subtotal * ((pairedOutlet.gstRate??5)/200)).toFixed(2));
   const packagingCharge = orderType === "takeaway" ? 15 : 0;
   const total = Math.round(subtotal + cgst + sgst + packagingCharge);
 
@@ -147,16 +147,17 @@ function KioskWorkspace({
     );
   };
 
-  const handleCompletePayment = (mode: "UPI" | "Card") => {
-    const ord = createOrder({
+  const handleCompletePayment = async () => {
+    const ord = await createOrder({
       type: orderType,
       channel: "Kiosk",
       customerName: "Kiosk Guest",
       items: cart,
       packagingCharge,
-      paymentMode: mode,
-      paymentStatus: "paid",
+      paymentMode: "Unpaid",
+      paymentStatus: "pending",
     });
+    if(!ord)return;
     setIssuedOrder(ord);
     setCart([]);
     setStep("done");
@@ -379,7 +380,7 @@ function KioskWorkspace({
                 </p>
                 <p className="text-xl sm:text-2xl font-extrabold text-[#16212E]">
                   ₹{total}{" "}
-                  <span className="text-xs font-semibold text-[#7A9183]">incl. 5% GST</span>
+                  <span className="text-xs font-semibold text-[#7A9183]">incl. {pairedOutlet.gstRate??5}% GST</span>
                 </p>
               </div>
               <button
@@ -428,7 +429,7 @@ function KioskWorkspace({
                   <span>₹{subtotal}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>GST (5%)</span>
+                  <span>GST ({pairedOutlet.gstRate??5}%)</span>
                   <span>₹{(cgst + sgst).toFixed(2)}</span>
                 </div>
                 {packagingCharge > 0 && (
@@ -444,28 +445,7 @@ function KioskWorkspace({
               </div>
             </div>
 
-            <div className="p-5 rounded-2xl bg-[#F8FCF5] border-2 border-dashed border-[#C6E8B8] flex flex-col items-center gap-2">
-              <QrCode className="w-28 h-28 text-[#1A3A2A]" />
-              <span className="text-xs font-bold text-[#64786C]">
-                GPay · PhonePe · Paytm · BHIM UPI
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                onClick={() => handleCompletePayment("UPI")}
-                className="py-3.5 rounded-full bg-gradient-to-r from-[#38AA4C] to-[#268B3C] hover:brightness-105 text-white font-extrabold text-sm shadow-brand"
-              >
-                Pay via UPI
-              </button>
-              <button
-                onClick={() => handleCompletePayment("Card")}
-                className="py-3.5 rounded-full bg-[#F5B025] hover:bg-[#E09B14] text-white font-extrabold text-sm inline-flex items-center justify-center gap-1.5"
-              >
-                <CreditCard className="w-4 h-4" /> Pay via Card
-              </button>
-            </div>
-
+            <button onClick={handleCompletePayment} className="w-full py-4 rounded-full bg-green-700 text-white font-bold">Place order · Pay at counter</button>
             <button
               onClick={() => setStep("menu")}
               className="w-full text-center text-xs font-bold text-[#64786C] hover:underline"
@@ -484,7 +464,7 @@ function KioskWorkspace({
               <CheckCircle2 className="w-9 h-9" />
             </div>
             <div>
-              <p className="text-xs font-extrabold uppercase text-[#1E873C]">Payment Successful!</p>
+              <p className="text-xs font-extrabold uppercase text-[#1E873C]">Order received</p>
               <h2 className="text-2xl font-extrabold mt-1">Your Token Number</h2>
             </div>
             <div className="py-6 rounded-3xl bg-[#ECF9E6] border border-[#C6E8B8]">
@@ -492,7 +472,7 @@ function KioskWorkspace({
                 #{issuedOrder.tokenNumber}
               </p>
               <p className="text-xs text-[#546B5D] font-semibold mt-2">
-                Paid ₹{issuedOrder.total} · Watch the Token TV Display for pickup
+                Pay at counter ₹{issuedOrder.total} · Watch the Token TV Display for pickup
               </p>
             </div>
             <p className="text-xs font-bold text-[#64786C] inline-flex items-center gap-1.5 justify-center">

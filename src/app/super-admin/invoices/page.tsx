@@ -40,12 +40,10 @@ export default function SuperAdminInvoicesPage() {
     setTimeout(() => setToast(null), 3200);
   };
 
-  const enriched: EnrichedInvoice[] = brandOutlets.map((o, idx) => ({
-    ...o,
-    invoiceNo: `INV-2026-${String(1041 + idx)}`,
-    gstAmount: Math.round(o.annualFee * 0.18),
-    grandTotal: Math.round(o.annualFee * 1.18),
-  }));
+  const enriched:EnrichedInvoice[]=brandOutlets.map(o=>{
+    const fee=o.billingCycle==="monthly"?{"Core POS":1099,"Growth Suite":1899,Enterprise:2999}[o.plan]:o.annualFee;
+    return {...o,annualFee:fee,invoiceNo:"RK-"+o.id+"-"+o.renewalDate.replaceAll(" ",""),gstAmount:Number((fee*.18).toFixed(2)),grandTotal:Number((fee*1.18).toFixed(2))};
+  });
 
   const filtered = enriched.filter((i) => (filter === "all" ? true : i.paymentStatus === filter));
   const collected = enriched
@@ -56,10 +54,10 @@ export default function SuperAdminInvoicesPage() {
     .reduce((s, i) => s + i.grandTotal, 0);
   const pendingCount = enriched.filter((i) => i.paymentStatus !== "paid").length;
 
-  const handleConfirmPayment = (e: React.FormEvent) => {
+  const handleConfirmPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!payModalInvoice) return;
-    markOutletInvoicePaid(payModalInvoice.id, payMethod, payRef.trim() || undefined);
+    if(!await markOutletInvoicePaid(payModalInvoice.id, payMethod, payRef.trim()))return;
     showToast(
       `Invoice ${payModalInvoice.invoiceNo} (₹${payModalInvoice.grandTotal.toLocaleString("en-IN")}) marked Paid via ${payMethod} & synced across all Super Admin pages!`
     );
@@ -71,7 +69,7 @@ export default function SuperAdminInvoicesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Invoices & Billing Ledger"
-        description="Track SaaS subscription invoices, 18% GST tax totals, record payments, download tax invoices, and send renewal reminders."
+        description="Track SaaS subscription invoices, 18% GST tax totals, record payments, download tax invoices, and prepare renewal reminder emails."
       />
 
       {toast && (
@@ -197,9 +195,8 @@ export default function SuperAdminInvoicesPage() {
                       <>
                         <button
                           onClick={() => {
-                            setRemindedId(inv.id);
-                            showToast(`Payment reminder link sent to ${inv.brandName} via WhatsApp & Email!`);
-                            setTimeout(() => setRemindedId(null), 2200);
+                            if(!inv.ownerEmail)return alert("No billing contact is configured.");
+                            location.href="mailto:"+encodeURIComponent(inv.ownerEmail)+"?subject=Subscription%20renewal&body="+encodeURIComponent("Please sign in to renew "+inv.brandName+" at "+location.origin+"/login");
                           }}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#FFF4D6] hover:bg-[#FDE8B0] text-[#92400E] text-xs font-extrabold transition"
                         >
@@ -264,7 +261,7 @@ export default function SuperAdminInvoicesPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#64748B]">Subscription Plan</span>
-                  <span className="font-bold text-[#1E873C]">{selectedInvoice.plan} (Annual)</span>
+                  <span className="font-bold text-[#1E873C]">{selectedInvoice.plan} ({selectedInvoice.billingCycle||"annual"})</span>
                 </div>
                 <div className="flex justify-between pt-2 border-t border-[#E4F0DF]">
                   <span className="text-[#64748B]">License Subtotal</span>

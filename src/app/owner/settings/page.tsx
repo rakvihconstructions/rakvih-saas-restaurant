@@ -1,4 +1,8 @@
 "use client";
+import {SecondFactor} from "@/components/auth/SecondFactor";
+import {Renew} from "@/components/auth/Renew";
+import {RestaurantHero,designFor,designs} from "@/components/storefront/RestaurantHero";
+import {supabaseQueries} from "@/lib/supabase/queries";
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
@@ -32,23 +36,22 @@ type StudioTab = "templates" | "branding" | "content" | "outlet";
 export default function WebsiteStudioAndSettingsPage() {
   const {
     currentBrandOutlet,
-    updateBrandOutletWebsite,
-    updateBrandOutletTheme,
-    updateBrandOutletWebsiteConfig,
   } = usePos();
   const activeOutlet = currentBrandOutlet;
 
+  const [busy,setBusy]=useState(false);
   const [activeTab, setActiveTab] = useState<StudioTab>("templates");
 
   // Outlet Tax & Aggregator State
-  const [gstin, setGstin] = useState("29AABCS1429B1Z5");
-  const [fssai, setFssai] = useState("11223344556677");
-  const [autoAcceptSwiggy, setAutoAcceptSwiggy] = useState(true);
-  const [autoAcceptZomato, setAutoAcceptZomato] = useState(true);
+  const [gstin, setGstin] = useState(activeOutlet?.gstin||"");
+  const [fssai, setFssai] = useState(activeOutlet?.fssai||"");
+  const [gstRate,setGstRate]=useState(activeOutlet?.gstRate??5);
+
+
   const [saved, setSaved] = useState(false);
 
   // Domain & Slug State
-  const [slug, setSlug] = useState(activeOutlet?.slug || "spice-route");
+  const [slug, setSlug] = useState(activeOutlet?.slug || "");
   const [customDomain, setCustomDomain] = useState(activeOutlet?.customDomain || "");
   const [websiteSaved, setWebsiteSaved] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -59,16 +62,16 @@ export default function WebsiteStudioAndSettingsPage() {
     logoUrl: "",
     desktopBannerUrl: "",
     mobileBannerUrl: "",
-    heroBadge: "Order Direct & Save 20% — Code DIRECT20",
+    heroBadge: "",
     heroHeadline: activeOutlet?.brandName || "",
     heroSubtitle: activeOutlet?.tagline || "",
     aboutTitle: "",
     aboutStory: "",
     openingHoursWeekday: "Monday – Friday: 11:30 AM – 11:00 PM",
     openingHoursWeekend: "Saturday – Sunday: 11:00 AM – 11:30 PM",
-    contactPhone: "+91 80 4123 8900",
+    contactPhone: "",
     contactEmail: "",
-    whatsappNumber: "+91 98450 00000",
+    whatsappNumber: "",
     addressLine: "",
     showReservations: true,
     showReviews: true,
@@ -82,18 +85,18 @@ export default function WebsiteStudioAndSettingsPage() {
     setSlug(activeOutlet.slug);
     setCustomDomain(activeOutlet.customDomain || "");
     setConfig({
-      template: savedCfg?.template || "street-bistro",
+      template: designFor(savedCfg?.template).id,
       logoUrl: savedCfg?.logoUrl || "",
       desktopBannerUrl:
         savedCfg?.desktopBannerUrl || activeOutlet.heroImage || appearance?.heroImage || "",
       mobileBannerUrl: savedCfg?.mobileBannerUrl || "",
-      heroBadge: savedCfg?.heroBadge || "Order Direct & Save 20% — Code DIRECT20",
+      heroBadge: savedCfg?.heroBadge || "",
       heroHeadline: savedCfg?.heroHeadline || activeOutlet.brandName,
       heroSubtitle:
         savedCfg?.heroSubtitle ||
         activeOutlet.tagline ||
         appearance?.tagline ||
-        "Freshly prepared dishes delivered direct to your door",
+        "",
       aboutTitle: savedCfg?.aboutTitle || `Crafted Fresh Every Day at ${activeOutlet.brandName}`,
       aboutStory:
         savedCfg?.aboutStory ||
@@ -102,15 +105,15 @@ export default function WebsiteStudioAndSettingsPage() {
         savedCfg?.openingHoursWeekday || "Monday – Friday: 11:30 AM – 11:00 PM",
       openingHoursWeekend:
         savedCfg?.openingHoursWeekend || "Saturday – Sunday: 11:00 AM – 11:30 PM",
-      contactPhone: savedCfg?.contactPhone || "+91 80 4123 8900",
-      contactEmail: savedCfg?.contactEmail || `hello@${activeOutlet.slug}.in`,
-      whatsappNumber: savedCfg?.whatsappNumber || "+91 98450 00000",
+      contactPhone: savedCfg?.contactPhone || "",
+      contactEmail: savedCfg?.contactEmail || "",
+      whatsappNumber: savedCfg?.whatsappNumber || "",
       addressLine: savedCfg?.addressLine || `${activeOutlet.outletName}, ${activeOutlet.city}`,
       showReservations: savedCfg?.showReservations ?? true,
       showReviews: savedCfg?.showReviews ?? true,
       showGallery: savedCfg?.showGallery ?? true,
     });
-  }, [activeOutlet]);
+  }, [activeOutlet?.id]);
 
   const hasStorefront = hasModuleAccess(activeOutlet, "storefront");
   const hasPremiumThemes = hasModuleAccess(activeOutlet, "premium_themes");
@@ -126,6 +129,7 @@ export default function WebsiteStudioAndSettingsPage() {
     file: File | undefined
   ) => {
     if (!file) return;
+    if(!/^image\/(jpeg|png|webp|avif)$/.test(file.type)||file.size>1500000)return alert("Choose a JPG, PNG, WebP or AVIF under 1.5 MB.");
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === "string") {
@@ -135,18 +139,26 @@ export default function WebsiteStudioAndSettingsPage() {
     reader.readAsDataURL(file);
   };
 
-  const handleSaveAllWebsite = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!activeOutlet) return;
-    updateBrandOutletWebsite(activeOutlet.id, slug, customDomain);
-    updateBrandOutletWebsiteConfig(activeOutlet.id, config);
-    setWebsiteSaved(true);
-    setTimeout(() => setWebsiteSaved(false), 2500);
+  const handleSaveAllWebsite = async(e?: React.FormEvent) => {
+    e?.preventDefault();
+    if(!activeOutlet||busy||!hasStorefront)return;
+    const cleanSlug=slug.trim().toLowerCase();
+    if(!/^[a-z0-9][a-z0-9-]{0,80}$/.test(cleanSlug))return alert("Use letters, numbers and hyphens in your website address.");
+    setBusy(true);
+    try{
+      const result=await supabaseQueries.updateBrandOutlet(activeOutlet.id,{
+       slug:cleanSlug,website_config:{...config,published:true},...(hasCustomDomain?{custom_domain:customDomain.trim().toLowerCase()}:{}),
+       hero_image:config.desktopBannerUrl||null,tagline:config.heroSubtitle||null
+      });
+      if(!Array.isArray(result)||result.length!==1)throw Error();
+      setWebsiteSaved(true);window.dispatchEvent(new Event("rk-refresh"));
+      setTimeout(()=>setWebsiteSaved(false),3500);
+    }catch{alert("Website was not saved. Check the address and your connection.")}finally{setBusy(false)}
   };
 
-  const handleCopyUrl = () => {
-    const url = `${window.location.origin}/r/${activeOutlet?.slug || slug}`;
-    navigator.clipboard?.writeText(url).catch(() => {});
+  const handleCopyUrl = async () => {
+    const url = `${window.location.origin}/r/${activeOutlet?.slug}`;
+    try{await navigator.clipboard.writeText(url)}catch{window.prompt("Copy this website link",url);return;}
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -156,7 +168,7 @@ export default function WebsiteStudioAndSettingsPage() {
       <PageHeader
         title="Website Studio & Store Settings"
         description={`Customize ${activeOutlet?.brandName}'s website template, logo, separate desktop & mobile banners, page content, domain, and tax settings.`}
-        action={
+        action={!hasStorefront?undefined:activeOutlet?.websiteConfig?.published===false?<p className="text-sm font-bold text-amber-800">Private until you publish</p>:
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -167,7 +179,7 @@ export default function WebsiteStudioAndSettingsPage() {
               <span>{copied ? "Copied!" : "Copy Website Link"}</span>
             </button>
             <Link
-              href={`/r/${activeOutlet?.slug || slug}`}
+              href={`/r/${activeOutlet?.slug}`}
               target="_blank"
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#2E9240] to-[#43B856] hover:brightness-105 text-white text-xs font-extrabold shadow-brand transition"
             >
@@ -188,7 +200,7 @@ export default function WebsiteStudioAndSettingsPage() {
             {hasStorefront ? "✓ Branded Website & Table Booking" : "🔒 Website Locked (Growth Suite+)"}
           </span>
           <span className={`px-2.5 py-1 rounded-full font-bold ${hasPremiumThemes ? "bg-emerald-100 text-emerald-800" : "bg-gray-100 text-gray-600"}`}>
-            {hasPremiumThemes ? "✓ All 5 Luxury Templates" : "3 Core Templates (Enterprise unlocks 5)"}
+            {hasStorefront?"4 website designs":"Website add-on available"}
           </span>
           <span className={`px-2.5 py-1 rounded-full font-bold ${hasCustomDomain ? "bg-emerald-100 text-emerald-800" : "bg-gray-100 text-gray-600"}`}>
             {hasCustomDomain ? "✓ Custom Domain" : "🔒 Custom Domain (Enterprise)"}
@@ -204,6 +216,7 @@ export default function WebsiteStudioAndSettingsPage() {
         )}
       </div>
 
+      <div className="flex flex-wrap items-center gap-3 justify-between"><Renew/><SecondFactor/></div>
       {/* Studio Navigation Tabs */}
       <div className="bg-white rounded-2xl p-1.5 border border-[#E6F1E0] shadow-soft flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         {[
@@ -254,230 +267,22 @@ export default function WebsiteStudioAndSettingsPage() {
         </div>
       )}
 
-      {/* TAB 1: REAL STRUCTURAL WEBSITE TEMPLATES & COLOR ACCENT */}
-      {activeTab === "templates" && (
-        <div className="space-y-6">
-          <div className="bg-white rounded-3xl border border-[#E6F1E0] shadow-soft p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-extrabold text-[#16212E] flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#2E9240]" />
-                  <span>Choose a Real Website Theme &amp; Layout (5 Templates)</span>
-                </h2>
-                <p className="text-xs text-[#64748B] mt-0.5">
-                  Each theme transforms your entire website architecture — hero structure, typography, menu card layout, and light/dark aesthetic.
-                </p>
-              </div>
-              <span
-                className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
-                  hasStorefront ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
-                }`}
-              >
-                {hasStorefront ? "Website Active" : "Online Storefront Add-On Inactive"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {(Object.keys(WEBSITE_TEMPLATES) as WebsiteTemplateId[]).map((tplId) => {
-                const tpl = WEBSITE_TEMPLATES[tplId];
-                const selected = config.template === tplId;
-                const allowed = hasStorefront && isTemplateAllowedForOutlet(activeOutlet, tplId);
-                const isEnterpriseLocked = !isTemplateAllowedForOutlet(activeOutlet, tplId);
-                return (
-                  <button
-                    key={tplId}
-                    type="button"
-                    disabled={!allowed}
-                    onClick={() => {
-                      if (!allowed) return;
-                      setConfig((prev) => ({ ...prev, template: tplId }));
-                      if (activeOutlet) {
-                        updateBrandOutletWebsiteConfig(activeOutlet.id, { template: tplId });
-                      }
-                    }}
-                    className={`text-left rounded-2xl border-2 p-4 transition flex flex-col justify-between gap-3.5 ${
-                      !allowed
-                        ? "border-gray-200 bg-gray-50/70 opacity-75 cursor-not-allowed"
-                        : selected
-                        ? "border-[#2E9240] bg-[#F7FDF2] ring-2 ring-[#2E9240]/20"
-                        : "border-[#E6F1E0] bg-white hover:border-[#B6DCA8]"
-                    }`}
-                  >
-                    {/* Visual Mini Layout Wireframe Preview */}
-                    <div
-                      className="rounded-xl p-3 border border-black/10 space-y-2 overflow-hidden"
-                      style={{ backgroundColor: tpl.previewColors.bg }}
-                    >
-                      {tplId === "royal-dine" && (
-                        <>
-                          <div
-                            className="h-14 rounded-lg flex flex-col items-center justify-center gap-1 px-3"
-                            style={{ backgroundColor: tpl.previewColors.hero }}
-                          >
-                            <div className="w-10 h-1 rounded-full" style={{ backgroundColor: tpl.previewColors.accent }} />
-                            <div className="w-24 h-2 rounded bg-white/90" />
-                            <div className="w-16 h-1 rounded bg-white/40" />
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            <div className="h-9 rounded border border-amber-200 bg-white p-1.5 flex flex-col justify-between">
-                              <div className="w-12 h-1.5 rounded bg-stone-700" />
-                              <div className="w-8 h-1 rounded bg-amber-600" />
-                            </div>
-                            <div className="h-9 rounded border border-amber-200 bg-white p-1.5 flex flex-col justify-between">
-                              <div className="w-12 h-1.5 rounded bg-stone-700" />
-                              <div className="w-8 h-1 rounded bg-amber-600" />
-                            </div>
-                          </div>
-                        </>
-                      )}
-
-                      {tplId === "street-bistro" && (
-                        <>
-                          <div
-                            className="h-14 rounded-lg p-2 grid grid-cols-12 gap-2 items-center"
-                            style={{ backgroundColor: tpl.previewColors.hero }}
-                          >
-                            <div className="col-span-7 space-y-1">
-                              <div className="w-16 h-2 rounded bg-white/90" />
-                              <div className="w-12 h-1.5 rounded" style={{ backgroundColor: tpl.previewColors.accent }} />
-                            </div>
-                            <div className="col-span-5 h-10 rounded bg-white/20" />
-                          </div>
-                          <div className="grid grid-cols-3 gap-1.5">
-                            {[0, 1, 2].map((i) => (
-                              <div key={i} className="h-9 rounded bg-white border border-gray-200 p-1 space-y-1">
-                                <div className="h-4 rounded bg-gray-200" />
-                                <div className="w-8 h-1 rounded bg-gray-600" />
-                              </div>
-                            ))}
-                          </div>
-                        </>
-                      )}
-
-                      {tplId === "minimal-cafe" && (
-                        <>
-                          <div className="text-center space-y-1 py-1">
-                            <div className="w-20 h-2 rounded bg-stone-800 mx-auto" />
-                            <div className="w-full h-8 rounded-lg bg-stone-200" />
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {[0, 1].map((i) => (
-                              <div key={i} className="h-9 rounded bg-white border border-stone-200 p-1.5 flex items-center justify-between">
-                                <div className="space-y-1">
-                                  <div className="w-10 h-1.5 rounded bg-stone-700" />
-                                  <div className="w-6 h-1 rounded bg-amber-700" />
-                                </div>
-                                <div className="w-6 h-6 rounded bg-stone-200" />
-                              </div>
-                            ))}
-                          </div>
-                        </>
-                      )}
-
-                      {tplId === "cloud-express" && (
-                        <>
-                          <div
-                            className="h-8 rounded-lg px-2 flex items-center justify-between"
-                            style={{ backgroundColor: tpl.previewColors.hero }}
-                          >
-                            <div className="w-16 h-1.5 rounded bg-white" />
-                            <div className="w-8 h-3 rounded-full bg-white/25" />
-                          </div>
-                          <div className="flex gap-1">
-                            <div className="w-10 h-3 rounded-full bg-orange-500" />
-                            <div className="w-10 h-3 rounded-full bg-gray-200" />
-                            <div className="w-10 h-3 rounded-full bg-gray-200" />
-                          </div>
-                          <div className="grid grid-cols-3 gap-1.5">
-                            {[0, 1, 2].map((i) => (
-                              <div key={i} className="h-10 rounded bg-white border border-gray-200 p-1 flex flex-col justify-between">
-                                <div className="w-10 h-1.5 rounded bg-gray-700" />
-                                <div className="w-full h-3 rounded bg-emerald-600/80" />
-                              </div>
-                            ))}
-                          </div>
-                        </>
-                      )}
-
-                      {tplId === "midnight-lounge" && (
-                        <>
-                          <div
-                            className="h-14 rounded-lg p-2.5 flex flex-col justify-between border border-white/10"
-                            style={{ backgroundColor: tpl.previewColors.hero }}
-                          >
-                            <div className="w-12 h-1.5 rounded" style={{ backgroundColor: tpl.previewColors.accent }} />
-                            <div className="w-24 h-2 rounded bg-white/90" />
-                          </div>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {[0, 1].map((i) => (
-                              <div key={i} className="h-9 rounded bg-[#161F2E] border border-white/10 p-1.5 flex flex-col justify-between">
-                                <div className="w-14 h-1.5 rounded bg-white/80" />
-                                <div className="w-8 h-1 rounded bg-amber-400" />
-                              </div>
-                            ))}
-                          </div>
-                        </>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-extrabold text-[#16212E]">{tpl.name}</span>
-                        {isEnterpriseLocked ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">
-                            <Lock className="w-2.5 h-2.5" /> Enterprise
-                          </span>
-                        ) : selected ? (
-                          <span className="px-2 py-0.5 rounded-full bg-[#2E9240] text-white text-[10px] font-extrabold">
-                            Active
-                          </span>
-                        ) : null}
-                      </div>
-                      <p className="text-[11px] font-bold text-[#2E9240]">{tpl.category}</p>
-                      <p className="text-xs text-[#546B5D] leading-relaxed">{tpl.description}</p>
-                      <ul className="pt-1 space-y-1 text-[11px] text-[#475569]">
-                        {tpl.layoutHighlights.map((h) => (
-                          <li key={h} className="flex items-center gap-1.5">
-                            <CheckCircle2 className="w-3 h-3 text-[#2E9240] shrink-0" />
-                            <span>{h}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Accent Palette Selector */}
-            <div className="pt-4 border-t border-[#EDF4EA] space-y-3">
-              <label className="text-xs font-extrabold text-[#16212E] flex items-center gap-1.5">
-                <Palette className="w-4 h-4 text-[#2E9240]" /> Accent Color Palette (Hero &amp; Highlights)
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                {(Object.keys(BRAND_THEMES) as BrandTheme[]).map((key) => {
-                  const t = BRAND_THEMES[key];
-                  const selected = currentTheme === key;
-                  return (
-                    <button
-                      type="button"
-                      key={key}
-                      onClick={() => activeOutlet && updateBrandOutletTheme(activeOutlet.id, key)}
-                      className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition ${
-                        selected
-                          ? "border-[#2E9240] bg-[#F7FDF2] ring-1 ring-[#2E9240]"
-                          : "border-gray-200 hover:bg-gray-50"
-                      }`}
-                    >
-                      <span className={`w-5 h-5 rounded-full shrink-0 ${t.swatch}`} />
-                      <span className="text-xs font-extrabold text-[#16212E]">{t.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+      {activeTab==="templates"&&hasStorefront&&activeOutlet&&(
+       <section className="p-5 sm:p-7 rounded-3xl border border-[#E6F1E0] bg-white">
+        <div className="flex flex-wrap justify-between gap-3 items-center mb-5">
+         <div><h2 className="text-xl font-extrabold">Choose your storefront</h2>
+         <p className="text-sm text-gray-500 mt-1">Choose a layout. Check your photos, contact details and menu before publishing.</p></div>
+         <button disabled={busy} onClick={()=>handleSaveAllWebsite()} className="bg-green-800 hover:bg-green-900 text-white rounded-full px-5 py-3 text-sm font-bold">{busy?"Saving…":websiteSaved?"Published ✓":"Publish design"}</button>
         </div>
+        <div role="radiogroup" aria-label="Website designs" className="grid gap-5 lg:grid-cols-2">
+         {designs.map(d=><div role="radio" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.currentTarget.click()}}} key={d.id} data-design={d.id} aria-checked={config.template===d.id} onClick={()=>{setConfig(c=>({...c,template:d.id}));setWebsiteSaved(false)}}
+          className={`cursor-pointer text-left border-2 overflow-hidden rounded-2xl transition hover:shadow-lg ${config.template===d.id?"border-green-700 ring-2 ring-green-100":"border-gray-100"}`}>
+           <div className="rk-mini" aria-hidden="true"><RestaurantHero template={d.id} name={activeOutlet.brandName} city={activeOutlet.city} config={config} preview/></div>
+           <div className="p-4"><div className="flex justify-between gap-2"><strong>{d.name}</strong>{config.template===d.id&&<span className="text-sm text-green-800 font-bold">✓ Selected</span>}</div>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600">{d.description}</p></div>
+         </div>)}
+        </div>
+       </section>
       )}
 
       {/* TAB 2: CUSTOM LOGO + SEPARATE DESKTOP & MOBILE BANNERS */}
@@ -519,7 +324,7 @@ export default function WebsiteStudioAndSettingsPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
               <div className="h-16 min-w-[140px] max-w-[200px] rounded-xl bg-white border border-[#DCEAD5] p-2 flex items-center justify-center">
                 <img
-                  src={config.logoUrl || "/images/rakvih-logo.png.webp"}
+                  src={config.logoUrl || "/images/rakvih-mark.svg"}
                   alt="Logo Preview"
                   className="max-h-full max-w-full object-contain"
                 />
@@ -766,7 +571,7 @@ export default function WebsiteStudioAndSettingsPage() {
               <input
                 value={config.whatsappNumber || ""}
                 onChange={(e) => setConfig((prev) => ({ ...prev, whatsappNumber: e.target.value }))}
-                placeholder="+91 98450 00000"
+                placeholder=""
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[#DCEAD5] text-xs"
               />
             </div>
@@ -785,7 +590,7 @@ export default function WebsiteStudioAndSettingsPage() {
             {[
               { key: "showGallery" as const, label: "Show About & Dish Gallery" },
               { key: "showReservations" as const, label: "Show Table Reservation Form" },
-              { key: "showReviews" as const, label: "Show Guest Reviews Section" },
+
             ].map((item) => (
               <label
                 key={item.key}
@@ -899,44 +704,20 @@ export default function WebsiteStudioAndSettingsPage() {
               </div>
 
               <div className={`space-y-2.5 ${!hasAggregators ? "opacity-60" : ""}`}>
-                <label className="flex items-center justify-between p-3.5 rounded-xl bg-gray-50 border border-gray-100 cursor-pointer">
-                  <div>
-                    <p className="text-xs font-extrabold text-ink-950">Auto-Accept Swiggy Orders</p>
-                    <p className="text-[11px] text-gray-500">Automatically print KOT &amp; push to KDS</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    disabled={!hasAggregators}
-                    checked={hasAggregators && autoAcceptSwiggy}
-                    onChange={(e) => setAutoAcceptSwiggy(e.target.checked)}
-                    className="rounded text-brand-600"
-                  />
+                <label className="block text-xs font-bold">GST rate (%)
+                 <input type="number" step=".01" min={0} max={100} value={gstRate} onChange={e=>setGstRate(Number(e.target.value))} className="w-full border rounded-xl p-3 mt-2"/>
                 </label>
-                <label className="flex items-center justify-between p-3.5 rounded-xl bg-gray-50 border border-gray-100 cursor-pointer">
-                  <div>
-                    <p className="text-xs font-extrabold text-ink-950">Auto-Accept Zomato Orders</p>
-                    <p className="text-[11px] text-gray-500">Automatically print KOT &amp; push to KDS</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    disabled={!hasAggregators}
-                    checked={hasAggregators && autoAcceptZomato}
-                    onChange={(e) => setAutoAcceptZomato(e.target.checked)}
-                    className="rounded text-brand-600"
-                  />
-                </label>
+                <p className="text-xs text-gray-500">Aggregator connections require a verified partner account.</p>
               </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSaved(true);
-                  setTimeout(() => setSaved(false), 2500);
-                }}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#2E9240] text-white text-xs font-extrabold hover:bg-[#237432] shadow-brand"
-              >
-                {saved && <CheckCircle2 className="w-4 h-4" />}
-                <span>{saved ? "Saved Tax & Aggregator Settings" : "Save Outlet Settings"}</span>
+              <button type="button" onClick={async()=>{
+                if(!activeOutlet)return;
+                if((gstin&&!/^[A-Z0-9]{15}$/.test(gstin))||(fssai&&!/^\d{14}$/.test(fssai)))return alert("Check the 15-character GSTIN and 14-digit FSSAI number.");
+                try{
+                  await supabaseQueries.updateBrandOutlet(activeOutlet.id,{gstin,fssai,gst_rate:gstRate});
+                  setSaved(true);window.location.reload();
+                }catch{alert("Tax settings were not saved.")}
+              }} className="rounded-full bg-green-700 text-white px-5 py-3 font-bold">
+                <span>{saved ? "Saved tax settings" : "Save Outlet Settings"}</span>
               </button>
             </div>
           </div>

@@ -27,8 +27,7 @@ export interface ModuleEntitlementMeta {
 }
 
 export const ENTERPRISE_ONLY_TEMPLATES: WebsiteTemplateId[] = [
-  "royal-dine",
-  "midnight-lounge",
+
 ];
 
 export const MODULE_META: Record<PlanModuleId, ModuleEntitlementMeta> = {
@@ -133,10 +132,11 @@ export const MODULE_META: Record<PlanModuleId, ModuleEntitlementMeta> = {
   },
   premium_themes: {
     id: "premium_themes",
-    title: "Luxury Website Themes (Royal Fine Dine & Midnight Lounge)",
-    description: "Unlock all 5 structural website templates including full-bleed serif fine-dine and dark-mode lounge layouts.",
-    requiredPlanLabel: "Enterprise",
-    includedPlans: ["Enterprise"],
+    title: "Restaurant website designs",
+    description: "Choose from four storefront designs.",
+    requiredAddon:"Online Storefront",
+    requiredPlanLabel: "Growth Suite or Online Storefront Add-On",
+    includedPlans: ["Growth Suite","Enterprise"],
   },
   custom_domain: {
     id: "custom_domain",
@@ -151,11 +151,11 @@ export function hasModuleAccess(
   outlet: BrandOutlet | undefined,
   moduleId: PlanModuleId
 ): boolean {
-  if (!outlet) return true;
+  if (!outlet) return false;
   if (outlet.status === "suspended") return false;
 
   const meta = MODULE_META[moduleId];
-  if (!meta) return true;
+  if (!meta) return false;
 
   // Included directly in the outlet's subscribed plan tier
   if (meta.includedPlans.includes(outlet.plan)) {

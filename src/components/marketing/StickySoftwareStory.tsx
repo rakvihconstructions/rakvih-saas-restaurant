@@ -45,19 +45,19 @@ const STORY_STEPS: {
   {
     num: "02",
     tag: "Kitchen & Aggregators",
-    title: "Unified Swiggy, Zomato & station-wise KDS screens.",
+    title: "Direct orders and station-wise kitchen displays.",
     desc: "Every dine-in KOT, QR order, and aggregator ticket flows onto one color-coded kitchen display with prep countdown timers and Rider OTP handoff.",
     bullets: [
       "Auto-route Tandoor, Bar & Main Kitchen",
-      "1-click stock toggle across Swiggy & Zomato",
+      "Control availability on your direct menu",
       "Bump to Lobby Token TV automatically",
     ],
     image:
       "https://images.unsplash.com/photo-1790156591384-dbb7c31b0062?auto=format&fit=crop&w=1400&q=85",
     imageAlt: "Commercial stainless steel restaurant kitchen with combi ovens and prep counters",
     metricBadge: "3 Kitchen Stations Live",
-    captionTitle: "Swiggy #SW-882 & Direct #DP-109",
-    captionSub: "1-click item stock toggle synced across aggregators",
+    captionTitle: "Counter #882 & Direct #109",
+    captionSub: "Publish menu availability from your restaurant dashboard",
     icon: ChefHat,
   },
   {
@@ -308,10 +308,10 @@ export function StickySoftwareStory() {
                     </div>
                   </div>
                   <Link
-                    href="/portal"
+                    href="/contact"
                     className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#7CE88F] to-[#43C45B] text-[#072013] text-xs font-extrabold shadow-brand hover:brightness-105 transition"
                   >
-                    Try Live <ArrowRight className="w-3.5 h-3.5" />
+                    Book Demo <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
               </div>
@@ -319,13 +319,13 @@ export function StickySoftwareStory() {
               {/* Bottom Action Bar */}
               <div className="flex items-center justify-between px-2 pt-1">
                 <p className="text-xs font-semibold text-emerald-100/75">
-                  Experience every module in the interactive client launchpad
+                  See every module tailored to your restaurant format in a live walkthrough
                 </p>
                 <Link
-                  href="/portal"
+                  href="/contact"
                   className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#F8C146] hover:text-[#FDE047] transition"
                 >
-                  <span>Launch Portal</span>
+                  <span>Request Trial</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>

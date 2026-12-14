@@ -3,54 +3,97 @@
 import React, { useState } from "react";
 import { Plus, Search } from "lucide-react";
 import { usePos } from "@/context/PosContext";
-import { KitchenStation, VegType } from "@/types/pos";
+import { KitchenStation, VegType, MenuItem } from "@/types/pos";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { supabaseQueries } from "@/lib/supabase/queries";
 import { Modal } from "@/components/ui/Modal";
 
 export default function OwnerMenuPage() {
-  const { categories, menuItems, toggleMenuItemAvailability, addMenuItem } = usePos();
+  const { categories, menuItems, toggleMenuItemAvailability, currentBrandOutlet } = usePos();
   const [search, setSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
-  const [form, setForm] = useState({
+  const initial = {
     name: "",
     categoryId: "cat-starters",
-    price: "290",
+    price: "",
     vegType: "veg" as VegType,
     station: "Main Kitchen" as KitchenStation,
     description: "",
-  });
-
+    image: "",
+  };
+  const [form, setForm] = useState(initial);
+  const [editing, setEditing] = useState<MenuItem>();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const openEditor = (m?: MenuItem) => {
+    setEditing(m);
+    setError("");
+    setForm(
+      m
+        ? {
+            name: m.name,
+            categoryId: m.categoryId,
+            price: String(m.price),
+            vegType: m.vegType,
+            station: m.station,
+            description: m.description,
+            image: m.image,
+          }
+        : initial,
+    );
+    setShowAdd(true);
+  };
   const filtered = menuItems.filter((m) => m.name.toLowerCase().includes(search.toLowerCase()));
-
-  const handleAdd = (e: React.FormEvent) => {
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    const p = Number(form.price) || 250;
-    addMenuItem({
-      name: form.name,
-      categoryId: form.categoryId,
-      description: form.description || "Chef's signature preparation.",
-      price: p,
-      channelPrices: { dineIn: p, takeaway: p, swiggy: Math.round(p * 1.12), zomato: Math.round(p * 1.12) },
-      vegType: form.vegType,
-      image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80",
-      station: form.station,
-      variants: [{ id: "v-std", name: "Standard", priceDelta: 0 }],
-      addons: [],
-      available: true,
-      prepTimeMins: 12,
-    });
-    setForm({ name: "", categoryId: "cat-starters", price: "290", vegType: "veg", station: "Main Kitchen", description: "" });
-    setShowAdd(false);
+    if (saving || !currentBrandOutlet) return;
+    const price = Number(form.price);
+    if (!form.name.trim() || price <= 0 || !Number.isFinite(price))
+      return setError("Enter a dish name and positive price.");
+    const url = form.image.trim();
+    if (url && !/^https:\/\/[^\s]+$/.test(url) && !/^\/themes\/[a-z-]+\.jpg$/.test(url))
+      return setError("Use an HTTPS link for the dish photo.");
+    setSaving(true);
+    setError("");
+    try {
+      const result = await supabaseQueries.insertMenuItem({
+        id: crypto.randomUUID(),
+        available: true,
+        prepTimeMins: 12,
+        variants: [],
+        addons: [],
+        ...editing,
+        ...form,
+        outletId: currentBrandOutlet.id,
+        name: form.name.trim(),
+        price,
+        image: url || "/themes/bistro.jpg",
+        channelPrices: {
+          swiggy: price,
+          zomato: price,
+          ...editing?.channelPrices,
+          dineIn: price,
+          takeaway: price,
+        },
+      });
+      if (!Array.isArray(result) || result.length !== 1) throw Error();
+      window.dispatchEvent(new Event("rk-refresh"));
+      setShowAdd(false);
+    } catch {
+      setError("Could not save the dish. Check your connection and access.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Menu & Channel Pricing"
-        description="Manage dishes, variants, kitchen stations, recipes, and Dine-in / Swiggy / Zomato prices."
+        description="Set prices, upload photo links and control which dishes are available for guests."
         action={
           <button
-            onClick={() => setShowAdd(true)}
+            onClick={() => openEditor()}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold shadow-brand transition"
           >
             <Plus className="w-4 h-4" /> Add Menu Item
@@ -78,8 +121,8 @@ export default function OwnerMenuPage() {
                 <th className="py-3 px-4">Dish</th>
                 <th className="py-3 px-4">Station</th>
                 <th className="py-3 px-4">Dine-In</th>
-                <th className="py-3 px-4">Swiggy / Zomato</th>
-                <th className="py-3 px-4">Recipe Summary</th>
+                <th className="py-3 px-4">Takeaway</th>
+                <th className="py-3 px-4">Menu</th>
                 <th className="py-3 px-4 text-right">Availability</th>
               </tr>
             </thead>
@@ -90,16 +133,20 @@ export default function OwnerMenuPage() {
                     <img src={m.image} alt={m.name} className="w-10 h-10 rounded-lg object-cover shrink-0" />
                     <div>
                       <p className="font-extrabold text-ink-950">{m.name}</p>
-                      <span className={`text-[10px] font-bold uppercase ${m.vegType === "veg" ? "text-emerald-600" : "text-amber-700"}`}>
+                      <span
+                        className={`text-[10px] font-bold uppercase ${m.vegType === "veg" ? "text-emerald-600" : "text-amber-700"}`}
+                      >
                         ● {m.vegType}
                       </span>
                     </div>
                   </td>
                   <td className="py-3 px-4 text-xs font-semibold text-gray-600">{m.station}</td>
                   <td className="py-3 px-4 font-bold">₹{m.channelPrices.dineIn}</td>
-                  <td className="py-3 px-4 font-semibold text-orange-700">₹{m.channelPrices.swiggy}</td>
+                  <td className="py-3 px-4 font-semibold text-orange-700">₹{m.channelPrices.takeaway}</td>
                   <td className="py-3 px-4 text-xs text-gray-500 max-w-[220px] truncate">
-                    {m.recipeSummary || "Standard recipe"}
+                    <button className="font-bold text-green-800" onClick={() => openEditor(m)}>
+                      Edit dish
+                    </button>
                   </td>
                   <td className="py-3 px-4 text-right">
                     <button
@@ -120,7 +167,11 @@ export default function OwnerMenuPage() {
         </div>
       </div>
 
-      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add New Menu Dish">
+      <Modal
+        open={showAdd}
+        onClose={() => setShowAdd(false)}
+        title={editing ? "Edit dish" : "Add New Menu Dish"}
+      >
         <form onSubmit={handleAdd} className="space-y-3">
           <input
             required
@@ -136,12 +187,17 @@ export default function OwnerMenuPage() {
               className="px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white"
             >
               {categories.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
               ))}
             </select>
             <input
               required
               type="number"
+              min="0.01"
+              max="999999"
+              step="0.01"
               placeholder="Price (₹)"
               value={form.price}
               onChange={(e) => setForm({ ...form, price: e.target.value })}
@@ -169,7 +225,31 @@ export default function OwnerMenuPage() {
               <option value="Desserts">Desserts</option>
             </select>
           </div>
-          <button type="submit" className="w-full py-3 rounded-xl bg-brand-600 text-white text-sm font-bold shadow-brand">
+          <textarea
+            aria-label="Description"
+            placeholder="Ingredients and description"
+            maxLength={500}
+            className="w-full px-3 py-2 rounded-xl border"
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
+          <input
+            aria-label="Photo URL"
+            placeholder="Dish photo URL (https://…)"
+            className="w-full px-3 py-2 rounded-xl border"
+            value={form.image}
+            onChange={(e) => setForm({ ...form, image: e.target.value })}
+          />
+          {error && (
+            <p className="text-sm text-red-700" role="alert">
+              {error}
+            </p>
+          )}
+          <button
+            disabled={saving}
+            type="submit"
+            className="w-full py-3 rounded-xl bg-brand-600 text-white text-sm font-bold shadow-brand"
+          >
             Save Dish
           </button>
         </form>

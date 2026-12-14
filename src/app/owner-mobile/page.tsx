@@ -27,12 +27,15 @@ export default function OwnerMobileAppPage() {
 }
 
 function OwnerMobileWorkspace() {
-  const { orders, ownerAlerts, tables } = usePos();
+  const { orders, ownerAlerts, tables,currentBrandOutlet } = usePos();
   const [phoneFrame, setPhoneFrame] = useState(true);
   const [activeTab, setActiveTab] = useState<"live" | "outlets" | "alerts" | "zreport">("live");
 
-  const validOrders = orders.filter((o) => o.status !== "cancelled");
+  const validOrders = orders.filter((o) => o.status !== "cancelled" && o.paymentStatus==="paid" && new Date(o.createdAt).toDateString()===new Date().toDateString());
   const liveSales = validOrders.reduce((s, o) => s + o.total, 0);
+  const dine=validOrders.filter(o=>o.type==="dine-in").reduce((n,o)=>n+o.total,0);
+  const share=liveSales?Math.round(dine/liveSales*100):0;
+  const cash=validOrders.filter(o=>o.paymentMode==="Cash").reduce((n,o)=>n+o.total,0);
   const occupied = tables.filter((t) => t.status !== "free").length;
   const cancelledCount = orders.filter((o) => o.status === "cancelled").length;
 
@@ -44,7 +47,7 @@ function OwnerMobileWorkspace() {
           <div className="flex items-center justify-between mb-4">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-[#FDE047]">Owner Mobile PWA</p>
-              <h1 className="text-lg font-extrabold">Spice Route Hospitality</h1>
+              <h1 className="text-lg font-extrabold">{currentBrandOutlet?.brandName}</h1>
             </div>
             <div className="relative p-2 rounded-xl bg-white/10">
               <Bell className="w-5 h-5" />
@@ -58,16 +61,16 @@ function OwnerMobileWorkspace() {
             <p className="text-xs text-gray-300 font-semibold">Live Consolidated Sales (3 Outlets)</p>
             <div className="flex items-baseline justify-between mt-1">
               <p className="text-3xl font-extrabold">
-                ₹{(164550 + liveSales).toLocaleString("en-IN")}
+                ₹{(liveSales).toLocaleString("en-IN")}
               </p>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold">
-                <TrendingUp className="w-3 h-3" /> +16%
+                <TrendingUp className="w-3 h-3" /> Paid
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-white/10 text-center">
               <div>
                 <p className="text-[10px] text-gray-400 uppercase font-bold">Orders</p>
-                <p className="text-sm font-extrabold">{424 + validOrders.length}</p>
+                <p className="text-sm font-extrabold">{validOrders.length}</p>
               </div>
               <div>
                 <p className="text-[10px] text-gray-400 uppercase font-bold">Tables</p>
@@ -88,13 +91,13 @@ function OwnerMobileWorkspace() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-white p-3.5 rounded-2xl border border-gray-200/80 shadow-soft">
                   <p className="text-[11px] font-bold text-gray-500">Dine-In Share</p>
-                  <p className="text-lg font-extrabold text-ink-950 mt-0.5">58%</p>
-                  <p className="text-[11px] text-emerald-600 font-semibold">₹95,430 today</p>
+                  <p className="text-lg font-extrabold text-ink-950 mt-0.5">{share}%</p>
+                  <p className="text-[11px] text-emerald-600 font-semibold">₹{dine} today</p>
                 </div>
                 <div className="bg-white p-3.5 rounded-2xl border border-gray-200/80 shadow-soft">
                   <p className="text-[11px] font-bold text-gray-500">Online + Direct</p>
-                  <p className="text-lg font-extrabold text-ink-950 mt-0.5">42%</p>
-                  <p className="text-[11px] text-brand-600 font-semibold">₹69,120 today</p>
+                  <p className="text-lg font-extrabold text-ink-950 mt-0.5">{liveSales?100-share:0}%</p>
+                  <p className="text-[11px] text-brand-600 font-semibold">₹{liveSales-dine} today</p>
                 </div>
               </div>
 
@@ -125,7 +128,7 @@ function OwnerMobileWorkspace() {
           {activeTab === "outlets" && (
             <div className="space-y-3">
               <h2 className="text-xs font-extrabold uppercase tracking-wider text-gray-500">Outlet-Wise Numbers</h2>
-              {OUTLETS.map((o) => (
+              {[{id:currentBrandOutlet?.id,name:currentBrandOutlet?.outletName,todaySales:liveSales,orders:validOrders.length}].map((o) => (
                 <div key={o.id} className="bg-white p-4 rounded-2xl border border-gray-200/80 shadow-soft space-y-1">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-extrabold text-ink-950">{o.name}</p>
@@ -161,11 +164,11 @@ function OwnerMobileWorkspace() {
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
               </div>
               <div className="space-y-2 pt-2 border-t border-gray-100">
-                <div className="flex justify-between"><span>Gross Sales</span><strong>₹{(164550 + liveSales).toLocaleString("en-IN")}</strong></div>
-                <div className="flex justify-between"><span>UPI / Cards</span><strong>₹1,28,400</strong></div>
-                <div className="flex justify-between"><span>Cash in Drawer</span><strong>₹36,150</strong></div>
-                <div className="flex justify-between"><span>Total Discounts</span><strong className="text-amber-600">-₹2,480</strong></div>
-                <div className="flex justify-between"><span>GST Liability (5%)</span><strong>₹8,227</strong></div>
+                <div className="flex justify-between"><span>Gross Sales</span><strong>₹{(liveSales).toLocaleString("en-IN")}</strong></div>
+                <div className="flex justify-between"><span>Non-cash and split</span><strong>₹{liveSales-cash}</strong></div>
+                <div className="flex justify-between"><span>Cash in Drawer</span><strong>₹{cash}</strong></div>
+                <div className="flex justify-between"><span>Total Discounts</span><strong className="text-amber-600">-₹{validOrders.reduce((n,o)=>n+o.discountAmount,0)}</strong></div>
+                <div className="flex justify-between"><span>GST collected</span><strong>₹{validOrders.reduce((n,o)=>n+o.cgst+o.sgst,0).toFixed(2)}</strong></div>
               </div>
               <Link
                 href="/owner"

@@ -333,10 +333,10 @@ export default function OwnerOrdersPage() {
                       {ord.paymentStatus === "pending" && (
                         <button
                           type="button"
-                          onClick={() => settleOrder(ord.id, "UPI")}
+                          onClick={() => {if(confirm("Confirm receipt of ₹"+ord.total+" via UPI?"))void settleOrder(ord.id, "UPI")}}
                           className="px-3 py-1.5 rounded-full bg-[#16212E] text-white text-xs font-extrabold"
                         >
-                          Mark Paid
+                          Record UPI payment
                         </button>
                       )}
                       {ord.status !== "completed" && (

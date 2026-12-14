@@ -54,6 +54,7 @@ export interface MenuItem {
 
 export interface DiningTable {
   id: string;
+  outletId?: string;
   number: string;
   section: "Main Hall" | "AC Lounge" | "Rooftop Patio";
   seats: number;
@@ -123,6 +124,7 @@ export interface Order {
 
 export interface InventoryItem {
   id: string;
+  outletId?: string;
   name: string;
   category: string;
   unit: string;
@@ -135,6 +137,7 @@ export interface InventoryItem {
 
 export interface WastageLog {
   id: string;
+  outletId?: string;
   itemName: string;
   quantity: number;
   unit: string;
@@ -145,6 +148,7 @@ export interface WastageLog {
 
 export interface StaffMember {
   id: string;
+  outletId?: string;
   name: string;
   role: "Owner" | "Store Manager" | "Cashier" | "Captain" | "Head Chef";
   outlet: string;
@@ -189,7 +193,7 @@ export interface StorefrontAccount {
   name: string;
   phone: string;
   email: string;
-  password: string;
+
   address: string;
   outletSlug?: string;
   createdAt: string;
@@ -197,6 +201,7 @@ export interface StorefrontAccount {
 
 export interface Coupon {
   id: string;
+  outletId?: string;
   code: string;
   description: string;
   type: "percent" | "flat";
@@ -207,6 +212,7 @@ export interface Coupon {
 }
 
 export interface WebsiteConfig {
+  published?: boolean;
   template: WebsiteTemplateId;
   logoUrl?: string;
   desktopBannerUrl?: string;
@@ -244,7 +250,13 @@ export interface BrandOutlet {
   plan: "Core POS" | "Growth Suite" | "Enterprise";
   status: "active" | "trial" | "suspended";
   renewalDate: string;
+  trialEndsAt?: string;
+  subscriptionEndsAt?: string;
   annualFee: number;
+  gstin?: string;
+  fssai?: string;
+  gstRate?: number;
+  billingCycle?: "monthly" | "annual";
   paymentStatus: "paid" | "due" | "overdue";
   addons: string[];
   onboardingSteps: { label: string; done: boolean }[];
@@ -265,6 +277,7 @@ export interface DemoLead {
 
 export interface SupportTicket {
   id: string;
+  outletId?: string;
   outletName: string;
   subject: string;
   category: "Billing & POS" | "Printer & Hardware" | "Swiggy/Zomato Sync" | "Inventory" | "Account & Plan";
@@ -284,9 +297,58 @@ export interface AuditLog {
 
 export interface OwnerAlert {
   id: string;
+  outletId?: string;
   type: "low_stock" | "cancelled_bill" | "high_discount" | "waiter_call";
   title: string;
   detail: string;
   time: string;
   severity: "warning" | "critical" | "info";
+}
+
+export interface PlatformAdmin {
+  id: string;
+  name: string;
+  email: string;
+  role: "Founder / Super Admin" | "Platform Ops" | "Billing Admin" | "Support Lead";
+  workspaceKey: string;
+  active: boolean;
+  lastLogin: string;
+}
+
+export interface PlatformServiceHealth {
+  id: string;
+  name: string;
+  category: string;
+  latency: string;
+  uptime: string;
+  enabled: boolean;
+}
+
+export interface PlatformSettings {
+  id: string;
+  defaultGst: string;
+  graceDays: number;
+  autoSuspend: boolean;
+  services: PlatformServiceHealth[];
+}
+
+export interface PlatformAnnouncement {
+  id: string;
+  title: string;
+  body: string;
+  audience: "All Outlets" | "Growth Suite & Enterprise" | "Enterprise Only";
+  active: boolean;
+  createdAt: string;
+}
+
+export type UserRole = "super_admin" | "owner" | "staff";
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  role: UserRole;
+  staffRole?: string;
+  outletId: string | null;
+  active: boolean;
 }

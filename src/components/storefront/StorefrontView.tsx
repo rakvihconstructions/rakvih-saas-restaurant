@@ -1,4 +1,6 @@
 "use client";
+import {RestaurantHero,designFor} from "./RestaurantHero";
+import {payOrder} from "@/lib/checkout";
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -103,7 +105,7 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
   const [address, setAddress] = useState("");
   const [createAcctPassword, setCreateAcctPassword] = useState("");
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [paymentMode, setPaymentMode] = useState<PaymentMode>("UPI");
+  const [paymentMode, setPaymentMode] = useState<PaymentMode>("Cash");
   const [trackingOrderId, setTrackingOrderId] = useState<string | null>(null);
 
   // Quick-Access Table Booking Modal State
@@ -167,7 +169,7 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
     });
   }, [currentStorefrontCustomer, reservations]);
 
-  if (requestedSlug && !outlet) {
+  if (!outlet) {
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col">
         <AppTopbar title="Online Ordering Storefront" badge="NOT FOUND" />
@@ -232,12 +234,6 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
               >
                 Compare Plans →
               </Link>
-              <Link
-                href="/super-admin"
-                className="px-5 py-2.5 rounded-full bg-gray-100 hover:bg-gray-200 text-ink-900 text-xs font-extrabold transition"
-              >
-                Manage Plan
-              </Link>
             </div>
           </div>
         </main>
@@ -256,43 +252,29 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
   const theme = BRAND_THEMES[themeKey];
 
   const cfg = outlet?.websiteConfig;
-  const rawTemplate: WebsiteTemplateId = cfg?.template || "street-bistro";
-  const template: WebsiteTemplateId =
-    outlet && !isTemplateAllowedForOutlet(outlet, rawTemplate) ? "street-bistro" : rawTemplate;
+  const template=designFor(cfg?.template).id;
   const isDark = template === "midnight-lounge";
   const isRoyal = template === "royal-dine";
   const isMinimal = template === "minimal-cafe";
-  const isExpress = template === "cloud-express";
+  const isExpress = false;
 
   const brandTitle = outlet ? outlet.brandName : "Spice Route Kitchen";
   const branchLocation = outlet ? `${outlet.outletName}, ${outlet.city}` : "Koramangala 4th Block, Bengaluru";
   const tagline = outlet?.tagline || appearance?.tagline || "Freshly prepared dishes delivered direct to your door";
-  const defaultHeroImage =
-    outlet?.heroImage ||
-    appearance?.heroImage ||
-    "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=1200&q=80";
-
-  const logoUrl = cfg?.logoUrl;
-  const desktopBanner = cfg?.desktopBannerUrl || defaultHeroImage;
-  const mobileBanner = cfg?.mobileBannerUrl || desktopBanner;
-
-  const heroBadgeText = cfg?.heroBadge || "Order Direct & Save 20% — Code DIRECT20";
-  const heroHeadlineText = cfg?.heroHeadline || brandTitle;
-  const heroSubtitleText = cfg?.heroSubtitle || tagline;
   const aboutTitleText = cfg?.aboutTitle || `Crafted Fresh Every Day at ${brandTitle}`;
   const aboutStoryText =
     cfg?.aboutStory ||
     `Located at ${branchLocation}, ${brandTitle} blends time-honored recipes with seasonal ingredients sourced fresh each morning. Whether you dine in with family or order direct from our website, every plate is cooked to order in our kitchen.`;
   const weekdayHours = cfg?.openingHoursWeekday || "Monday – Friday: 11:30 AM – 11:00 PM";
   const weekendHours = cfg?.openingHoursWeekend || "Saturday – Sunday: 11:00 AM – 11:30 PM";
-  const contactPhoneText = cfg?.contactPhone || "+91 80 4123 8900";
-  const contactEmailText = cfg?.contactEmail || `hello@${outlet?.slug || "spiceroute"}.in`;
+  const contactPhoneText = cfg?.contactPhone || "";
+  const contactEmailText = cfg?.contactEmail || "";
   const addressText = cfg?.addressLine || branchLocation;
   const whatsappNumber = cfg?.whatsappNumber;
 
   const showGallery = cfg?.showGallery ?? true;
   const showReservations = cfg?.showReservations ?? true;
-  const showReviews = cfg?.showReviews ?? true;
+
 
   const customDomain = hasCustomDomain ? outlet?.customDomain : undefined;
 
@@ -346,16 +328,17 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
 
   const cartItemCount = cart.reduce((s, i) => s + i.quantity, 0);
   const subtotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
-  const discountAmt = Math.round((subtotal * discountPct) / 100);
+  const applied=discountPct?coupons.find(c=>c.active&&c.code.toLowerCase()===promoCode.trim().toLowerCase()&&subtotal>=c.minOrder):undefined;
+  const discountAmt=applied?(applied.type==="flat"?Math.min(subtotal,applied.value):Math.round(subtotal*applied.value/100)):0;
   const taxable = Math.max(0, subtotal - discountAmt);
-  const gst = Math.round(taxable * 0.05);
+  const gst = Math.round(taxable + 2*Number((taxable*(outlet?.gstRate??5)/200).toFixed(2)))-taxable;
   const packaging = mode === "delivery" ? 20 : 10;
   const total = taxable + gst + packaging;
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
-    const res = loginStorefrontCustomer(loginId, loginPassword);
+    const res = await loginStorefrontCustomer(loginId, loginPassword);
     if (!res.ok) {
       setAuthError(res.error);
       return;
@@ -365,18 +348,10 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
     setLoginPassword("");
   };
 
-  const handleQuickDemoLogin = () => {
-    setAuthError(null);
-    const res = loginStorefrontCustomer("+91 98450 11223", "demo123");
-    if (res.ok) {
-      setAuthModalOpen(false);
-    }
-  };
-
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
-    const res = registerStorefrontCustomer({
+    const res = await registerStorefrontCustomer({
       ...regForm,
       outletId: outlet?.id,
       outletSlug: outlet?.slug,
@@ -390,7 +365,7 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
   };
 
 
-  const handleCheckout = (e: React.FormEvent) => {
+  const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setCheckoutError(null);
     if (cart.length === 0) return;
@@ -411,8 +386,8 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
       return;
     }
 
-    if (!currentStorefrontCustomer && createAcctPassword.trim().length >= 4) {
-      registerStorefrontCustomer({
+    if (!currentStorefrontCustomer && createAcctPassword.length > 0) {
+      const result=await registerStorefrontCustomer({
         name: cleanName,
         phone: cleanPhone,
         email: customerEmail.trim(),
@@ -421,11 +396,12 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
         outletId: outlet?.id,
         outletSlug: outlet?.slug,
       });
+      if(!result.ok){setCheckoutError(result.error);return}
     } else if (currentStorefrontCustomer && address.trim() && address.trim() !== currentStorefrontCustomer.address) {
       updateStorefrontAddress(address.trim());
     }
 
-    const ord = createOrder({
+    const ord = await createOrder({
       type: mode,
       channel: "Storefront",
       outletId: outlet?.id || "bo-1",
@@ -436,12 +412,14 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
       deliveryAddress: mode === "delivery" ? address.trim() : undefined,
       items: cart,
       discountAmount: discountAmt,
-      discountLabel: discountPct > 0 ? `${promoCode} (${discountPct}%)` : undefined,
+      discountLabel: applied?.code,
       packagingCharge: packaging,
       paymentMode,
-      paymentStatus: paymentMode === "Cash" ? "pending" : "paid",
+      paymentStatus: "pending",
     });
+    if(!ord)return;
     setTrackingOrderId(ord.id);
+    if(paymentMode!=="Cash")void payOrder(ord.id);
     setCart([]);
     setCartOpen(false);
     setCreateAcctPassword("");
@@ -449,14 +427,14 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
 
   // Template-driven surface tokens
   const pageBgClass = isDark
-    ? "bg-[#0B0F17] text-slate-100"
+    ? "bg-[#100f10] text-slate-100"
     : isRoyal
     ? "bg-[#FAF7F2] text-[#1C1917]"
     : isMinimal
     ? "bg-[#F8F7F4] text-[#1F2937]"
     : isExpress
     ? "bg-[#F5F7FA] text-[#16212E]"
-    : "bg-[#F8FCF5] text-[#16212E]";
+    : "bg-[#fffbf2] text-[#231813]";
 
   const cardSurfaceClass = isDark
     ? "bg-[#151E2E] border-white/10 text-slate-100"
@@ -468,7 +446,7 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
 
   const mutedTextClass = isDark ? "text-slate-400" : isRoyal ? "text-[#6B5E4C]" : "text-[#546B5D]";
   const headingFontClass = isRoyal ? "font-serif" : "";
-  const primaryAccentBg = isDark
+  const primaryAccentBg = template==="street-bistro"?"bg-[#a52816] text-white hover:bg-[#861f12]":isDark
     ? "bg-amber-500 hover:bg-amber-400 text-slate-950"
     : isRoyal
     ? "bg-[#8C6239] hover:bg-[#734E2B] text-white"
@@ -476,7 +454,7 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
     ? "bg-[#1F2937] hover:bg-black text-white"
     : "bg-[#2E9240] hover:bg-[#247634] text-white";
 
-  const accentTextClass = isDark
+  const accentTextClass = template==="street-bistro"?"text-[#a52816]":isDark
     ? "text-amber-400"
     : isRoyal
     ? "text-[#8C6239]"
@@ -520,374 +498,11 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
   );
 
   return (
-    <div className={`min-h-screen flex flex-col pb-20 md:pb-0 ${pageBgClass}`}>
-      <AppTopbar
-        title={brandTitle}
-        subtitle={outlet?.outletType || "Direct Ordering"}
-        badge={customDomain ? customDomain : "DIRECT D2C"}
-        logoUrl={logoUrl}
-        dark={isDark}
-        rightSlot={
-          <div className="flex items-center gap-2">
-            {showReservations && (
-              <button
-                type="button"
-                onClick={() => setBookingModalOpen(true)}
-                className={`hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-extrabold transition ${
-                  isDark
-                    ? "bg-amber-500/15 hover:bg-amber-500/25 border-amber-400/30 text-amber-300"
-                    : isRoyal
-                    ? "bg-[#EFE6D5] hover:bg-[#E4D5BA] border-[#DECAA6] text-[#6E4B27]"
-                    : "bg-[#ECF9E6] hover:bg-[#DCF2D1] border-[#CBE6B8] text-[#1E873C]"
-                }`}
-              >
-                <Calendar className="w-3.5 h-3.5 shrink-0" />
-                <span>Book Table</span>
-              </button>
-            )}
-
-            {currentStorefrontCustomer ? (
-              <button
-                type="button"
-                onClick={() => setAccountModalOpen(true)}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-extrabold transition ${
-                  isDark
-                    ? "bg-white/10 hover:bg-white/15 border-white/15 text-amber-300"
-                    : "bg-[#ECF9E6] hover:bg-[#DCF2D1] border-[#CBE6B8] text-[#1E873C]"
-                }`}
-              >
-                <User className="w-3.5 h-3.5 shrink-0" />
-                <span className="max-w-[90px] sm:max-w-[140px] truncate">
-                  {currentStorefrontCustomer.name.split(" ")[0]}
-                </span>
-                {hasCrm && (
-                  <span
-                    className={`hidden sm:inline px-1.5 py-0.5 rounded-full text-[10px] ${
-                      isDark ? "bg-amber-400/20 text-amber-200" : "bg-white text-[#16212E]"
-                    }`}
-                  >
-                    {signedInCrmProfile?.loyaltyPoints ?? 50} pts
-                  </span>
-                )}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthError(null);
-                  setAuthTab("login");
-                  setAuthModalOpen(true);
-                }}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full border text-xs font-extrabold transition shadow-xs ${
-                  isDark
-                    ? "bg-white/10 hover:bg-white/20 border-white/15 text-white"
-                    : "bg-white hover:bg-[#F5FBE9] border-[#CFE4BE] text-[#16212E]"
-                }`}
-              >
-                <LogIn className={`w-3.5 h-3.5 ${isDark ? "text-amber-400" : "text-[#2E9240]"}`} />
-                <span>Login</span>
-                <span className={`hidden sm:inline ${isDark ? "text-slate-300" : "text-[#546B5D]"}`}>
-                  / Register
-                </span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              aria-label="Open shopping cart"
-              className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full text-xs font-extrabold shadow-brand transition ${primaryAccentBg}`}
-            >
-              <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-              <span>Cart ({cartItemCount})</span>
-              {cartItemCount > 0 && (
-                <span className="hidden sm:inline pl-1 border-l border-current/30">₹{subtotal}</span>
-              )}
-            </button>
-          </div>
-        }
-      />
-
-      {/* Restaurant Website Section Navigation */}
-      <nav
-        className={`sticky top-14 z-30 backdrop-blur border-b ${
-          isDark
-            ? "bg-[#0F1520]/95 border-white/10 text-slate-200"
-            : isRoyal
-            ? "bg-[#FAF7F2]/95 border-[#E7DEC8] text-[#3F3426]"
-            : "bg-white/95 border-[#E4F0DF] text-[#2C4736]"
-        }`}
-      >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-11 flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-5 text-xs font-extrabold whitespace-nowrap">
-            <a href="#home" className="hover:opacity-75 transition">Home</a>
-            <a href="#menu" className="hover:opacity-75 transition">Order Online</a>
-            <a href="#about" className="hover:opacity-75 transition">About Us</a>
-            {showReservations && (
-              <a href="#reserve" className="hover:opacity-75 transition">Reserve Table</a>
-            )}
-            {showReviews && (
-              <a href="#reviews" className="hover:opacity-75 transition">Reviews</a>
-            )}
-            <a href="#contact" className="hover:opacity-75 transition">Contact &amp; Hours</a>
-          </div>
-          {showReservations && (
-            <button
-              type="button"
-              onClick={() => setBookingModalOpen(true)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-extrabold whitespace-nowrap transition ${
-                isDark
-                  ? "bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-400/25"
-                  : isRoyal
-                  ? "bg-[#EFE6D5] hover:bg-[#E5D7BE] text-[#6E4B27]"
-                  : "bg-[#ECF9E6] hover:bg-[#DCF2D1] text-[#1E873C]"
-              }`}
-            >
-              <Calendar className="w-3.5 h-3.5" /> Quick Book Table
-            </button>
-          )}
-        </div>
-      </nav>
-
-      {/* ================================================================= */}
-      {/* 5 DISTINCT STRUCTURAL WEBSITE HERO TEMPLATES (Desktop + Mobile)   */}
-      {/* ================================================================= */}
-
-      {/* TEMPLATE 1: ROYAL FINE DINE (Full-Bleed Dark Editorial Serif Hero) */}
-      {isRoyal && (
-        <section id="home" className="relative overflow-hidden bg-[#16120E] text-white">
-          <img
-            src={desktopBanner}
-            alt={`${brandTitle} Desktop Hero`}
-            className="hidden md:block absolute inset-0 w-full h-full object-cover opacity-45"
-          />
-          <img
-            src={mobileBanner}
-            alt={`${brandTitle} Mobile Hero`}
-            className="block md:hidden absolute inset-0 w-full h-full object-cover opacity-45"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/55 to-[#16120E]" />
-          <div className="relative max-w-4xl mx-auto px-4 sm:px-6 py-16 sm:py-24 text-center space-y-5">
-            <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-[#D4AF37]/50 bg-black/40 text-[#F4D98C] text-[11px] font-extrabold uppercase tracking-[0.18em]">
-              <Sparkles className="w-3.5 h-3.5" /> {heroBadgeText}
-            </span>
-            <h1 className="font-serif text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-tight">
-              {heroHeadlineText}
-            </h1>
-            <div className="w-16 h-0.5 bg-[#D4AF37] mx-auto" />
-            <p className="text-sm sm:text-base text-[#E7DEC8] max-w-2xl mx-auto leading-relaxed">
-              {heroSubtitleText}
-            </p>
-            <p className="text-xs text-[#C9BDA6] flex items-center justify-center gap-2">
-              <MapPin className="w-4 h-4 text-[#D4AF37] shrink-0" />
-              <span>{addressText}</span>
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              {renderModeToggle(true)}
-              {showReservations && (
-                <a
-                  href="#reserve"
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#D4AF37] hover:bg-[#C39B25] text-[#1A140A] text-xs font-extrabold transition shadow-md"
-                >
-                  <Calendar className="w-3.5 h-3.5" /> Reserve a Table
-                </a>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* TEMPLATE 2: MINIMAL ARTISAN CAFE (Light Centered Typography + Wide Rounded Banner) */}
-      {isMinimal && (
-        <section id="home" className="bg-[#F8F7F4] border-b border-[#E5E3DC]">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-8">
-            <div className="text-center max-w-2xl mx-auto space-y-4">
-              <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white border border-[#DEDBD2] text-[#374151] text-[11px] font-extrabold uppercase tracking-wider">
-                <Tag className="w-3 h-3" /> {heroBadgeText}
-              </span>
-              <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-[#111827]">
-                {heroHeadlineText}
-              </h1>
-              <p className="text-sm sm:text-base text-[#4B5563] leading-relaxed">{heroSubtitleText}</p>
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-                {renderModeToggle(false)}
-                {showReservations && (
-                  <a
-                    href="#reserve"
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-[#D4D0C5] hover:border-black text-[#111827] text-xs font-extrabold transition"
-                  >
-                    <Calendar className="w-3.5 h-3.5" /> Book a Table
-                  </a>
-                )}
-              </div>
-            </div>
-
-            <div className="rounded-3xl overflow-hidden border border-[#E5E3DC] shadow-soft bg-white">
-              <img
-                src={desktopBanner}
-                alt={`${brandTitle} Desktop Banner`}
-                className="hidden md:block w-full h-72 lg:h-80 object-cover"
-              />
-              <img
-                src={mobileBanner}
-                alt={`${brandTitle} Mobile Banner`}
-                className="block md:hidden w-full h-64 object-cover"
-              />
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* TEMPLATE 3: CLOUD EXPRESS (Compact App-First Banner Putting Menu Immediately Above the Fold) */}
-      {isExpress && (
-        <section
-          id="home"
-          style={{ background: theme.heroGradient }}
-          className="text-white border-b border-black/10"
-        >
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-6 flex flex-col md:flex-row items-center justify-between gap-5">
-            <div className="flex items-center gap-4 min-w-0">
-              <img
-                src={desktopBanner}
-                alt={brandTitle}
-                className="hidden md:block w-24 h-20 rounded-2xl object-cover border border-white/20 shrink-0 shadow-md"
-              />
-              <img
-                src={mobileBanner}
-                alt={brandTitle}
-                className="block md:hidden w-16 h-16 rounded-2xl object-cover border border-white/20 shrink-0 shadow-md"
-              />
-              <div className="min-w-0 space-y-1">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-extrabold uppercase tracking-wider">
-                  <Tag className="w-3 h-3" /> {heroBadgeText}
-                </span>
-                <h1 className="text-xl sm:text-2xl font-extrabold truncate">{heroHeadlineText}</h1>
-                <p className="text-xs text-white/85 line-clamp-1">{heroSubtitleText}</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              {renderModeToggle(true)}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* TEMPLATE 4: MIDNIGHT LOUNGE (Full Dark Mode Glass Hero) */}
-      {isDark && (
-        <section
-          id="home"
-          className="relative overflow-hidden bg-gradient-to-br from-[#0B0F17] via-[#131C2E] to-[#1A1424] text-white border-b border-white/10"
-        >
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-            <div className="md:col-span-6 space-y-4">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-extrabold">
-                <Sparkles className="w-3.5 h-3.5" /> {heroBadgeText}
-              </span>
-              <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-white">
-                {heroHeadlineText}
-              </h1>
-              <p className="text-sm sm:text-base text-slate-300 max-w-xl leading-relaxed">
-                {heroSubtitleText}
-              </p>
-              <p className="text-xs text-slate-400 flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>{addressText} · Open Late</span>
-              </p>
-              <div className="flex flex-wrap items-center gap-3 pt-2">
-                {renderModeToggle(true)}
-                {showReservations && (
-                  <a
-                    href="#reserve"
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-extrabold transition"
-                  >
-                    <Calendar className="w-3.5 h-3.5 text-amber-400" /> VIP Table Booking
-                  </a>
-                )}
-              </div>
-            </div>
-            <div className="md:col-span-6">
-              <div className="p-2 rounded-3xl bg-white/5 border border-white/10 shadow-elevated">
-                <img
-                  src={desktopBanner}
-                  alt={`${brandTitle} Lounge Desktop`}
-                  className="hidden md:block w-full h-64 object-cover rounded-2xl"
-                />
-                <img
-                  src={mobileBanner}
-                  alt={`${brandTitle} Lounge Mobile`}
-                  className="block md:hidden w-full h-64 object-cover rounded-2xl"
-                />
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* TEMPLATE 5 (DEFAULT): STREET BISTRO (Vibrant Split Hero with Desktop & Mobile Banners) */}
-      {!isRoyal && !isMinimal && !isExpress && !isDark && (
-        <section
-          id="home"
-          style={{ background: theme.heroGradient }}
-          className={`${theme.heroBg} text-white relative overflow-hidden`}
-        >
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-            <div className="md:col-span-7 space-y-4">
-              <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold ${theme.badgeBg}`}
-              >
-                <Tag className="w-3.5 h-3.5" /> {heroBadgeText}
-              </span>
-              <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">{heroHeadlineText}</h1>
-              <p className="text-sm sm:text-base text-gray-200 max-w-xl">{heroSubtitleText}</p>
-              <p className="text-xs sm:text-sm text-gray-300 flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-white/80 shrink-0" />
-                <span>{addressText} · 28 mins avg delivery</span>
-              </p>
-
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                {renderModeToggle(true)}
-                {showReservations && (
-                  <a
-                    href="#reserve"
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-[#16212E] hover:bg-gray-100 text-xs font-extrabold transition shadow-sm"
-                  >
-                    <Calendar className="w-3.5 h-3.5 text-[#2E9240]" />
-                    <span>Book a Table</span>
-                  </a>
-                )}
-                {hasCrm && !currentStorefrontCustomer && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthError(null);
-                      setAuthTab("register");
-                      setAuthModalOpen(true);
-                    }}
-                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-extrabold text-white transition"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>Join Loyalty</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="md:col-span-5">
-              <img
-                src={desktopBanner}
-                alt={`${brandTitle} Desktop Hero`}
-                className="hidden md:block w-full h-60 object-cover rounded-2xl border border-white/15 shadow-elevated"
-              />
-              <img
-                src={mobileBanner}
-                alt={`${brandTitle} Mobile Hero`}
-                className="block md:hidden w-full h-64 object-cover rounded-2xl border border-white/15 shadow-elevated"
-              />
-            </div>
-          </div>
-        </section>
-      )}
-
+    <div className={`rk-shop ${template} min-h-screen flex flex-col pb-20 md:pb-0 ${pageBgClass}`}>
+      <RestaurantHero template={template} name={brandTitle} city={outlet.city} config={{...cfg,desktopBannerUrl:cfg?.desktopBannerUrl||outlet.heroImage}}
+       images={outletMenu.map(i=>i.image)} count={cartItemCount} account={currentStorefrontCustomer?.name}
+       onAccount={()=>{if(currentStorefrontCustomer)setAccountModalOpen(true);else{setAuthError(null);setAuthTab("login");setAuthModalOpen(true)}}}
+       onReserve={()=>setBookingModalOpen(true)} onCart={()=>setCartOpen(true)}/>
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-10">
         {/* Live Order Tracking Card */}
         {trackedOrder && (
@@ -967,16 +582,15 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <span className={`text-[11px] font-extrabold uppercase tracking-wider ${accentTextClass}`}>
-                Zero-Commission Direct Ordering
+                {branchLocation}
               </span>
               <h2 className={`text-2xl sm:text-3xl font-extrabold ${headingFontClass}`}>
-                Order Online from {brandTitle}
+                {isMinimal?"The café menu":isRoyal?"À la carte":isDark?"The selection":"Our menu"}
               </h2>
             </div>
-            <span className={`text-xs font-bold ${mutedTextClass}`}>
-              Orders go straight to our Kitchen KDS · Live tracking included
-            </span>
+            {renderModeToggle(isDark)}
           </div>
+          {filtered.length===0&&<p className="py-8">{outletMenu.length?"No dishes match your filters.":"Our menu is being prepared. Please check back soon."}</p>}
 
           {/* Filter & Search Bar */}
           <div className="space-y-3">
@@ -1054,7 +668,7 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
                 return (
                   <div
                     key={item.id}
-                    className="bg-white rounded-2xl border border-[#E5E3DC] p-4 flex items-center justify-between gap-4 hover:border-[#1F2937]/40 transition"
+                    className="rk-item bg-white rounded-2xl border border-[#E5E3DC] p-4 flex items-center justify-between gap-4 hover:border-[#1F2937]/40 transition"
                   >
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex items-center gap-2">
@@ -1099,7 +713,7 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
                       </div>
                     </div>
                     <img
-                      src={item.image}
+                      src={item.image||designFor(template).image}
                       alt={item.name}
                       className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover shrink-0 border border-[#ECEAE2]"
                     />
@@ -1123,11 +737,11 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
                 return (
                   <div
                     key={item.id}
-                    className={`rounded-3xl border shadow-soft overflow-hidden flex flex-col justify-between hover:shadow-elevated transition ${cardSurfaceClass}`}
+                    className={`rk-item rounded-3xl border shadow-soft overflow-hidden flex flex-col justify-between hover:shadow-elevated transition ${cardSurfaceClass}`}
                   >
                     <div>
                       <div className={`relative ${isExpress ? "h-36" : isRoyal ? "h-52" : "h-44"}`}>
-                        <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                        <img src={item.image||designFor(template).image} alt={item.name} className="w-full h-full object-cover" />
                         {item.bestseller && (
                           <span
                             className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase ${
@@ -1307,74 +921,6 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
           </section>
         )}
 
-        {/* Guest Reviews */}
-        {showReviews && (
-          <section id="reviews" className="scroll-mt-28 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span className={`text-[11px] font-extrabold uppercase tracking-wider ${accentTextClass}`}>
-                  Verified Diners
-                </span>
-                <h2 className={`text-2xl font-extrabold ${headingFontClass}`}>
-                  What Guests Love About {brandTitle}
-                </h2>
-              </div>
-              <div
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs font-extrabold ${
-                  isDark
-                    ? "bg-amber-500/15 border-amber-400/30 text-amber-300"
-                    : "bg-amber-50 border-amber-200 text-amber-800"
-                }`}
-              >
-                <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" /> 4.9 / 5 from 340+ Direct Orders
-              </div>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {[
-                {
-                  name: "Priya Ramanathan",
-                  tag: "Direct Delivery",
-                  quote: `Ordering straight from ${brandTitle}'s website saved us nearly 20% compared to delivery apps, and the food arrived piping hot in 25 minutes.`,
-                },
-                {
-                  name: "Arjun Deshmukh",
-                  tag: "Family Dinner",
-                  quote: `Booked a table online for 6 on Saturday evening — our table in the AC Lounge was ready when we walked in. Consistently great flavors!`,
-                },
-                {
-                  name: "Sneha Kulkarni",
-                  tag: "Loyalty Member",
-                  quote: `Love earning loyalty points every time we order ${outletMenu[0]?.name || "our favorites"}. The live kitchen status tracker is super handy.`,
-                },
-              ].map((rev) => (
-                <div
-                  key={rev.name}
-                  className={`rounded-3xl border p-5 shadow-soft flex flex-col justify-between gap-3 ${cardSurfaceClass}`}
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-0.5 text-amber-500">
-                      {[0, 1, 2, 3, 4].map((s) => (
-                        <Star key={s} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                      ))}
-                    </div>
-                    <p className={`text-xs sm:text-sm leading-relaxed ${mutedTextClass}`}>
-                      &ldquo;{rev.quote}&rdquo;
-                    </p>
-                  </div>
-                  <div
-                    className={`pt-2 border-t flex items-center justify-between text-xs ${
-                      isDark ? "border-white/10" : "border-[#F0F7EC]"
-                    }`}
-                  >
-                    <span className="font-extrabold">{rev.name}</span>
-                    <span className={`text-[10px] font-bold ${accentTextClass}`}>{rev.tag}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
         {/* Contact, Location & Opening Hours */}
         <section
           id="contact"
@@ -1548,7 +1094,7 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
                       type="password"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="Enter password (demo: demo123)"
+                      placeholder="Enter password"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-[#D7E8C7] text-sm focus:outline-none focus:border-[#2E9240]"
                     />
                   </div>
@@ -1559,18 +1105,6 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
                     Sign In &amp; Continue Ordering
                   </button>
 
-                  <div className="pt-2 border-t border-[#EFF6EA] text-center space-y-2">
-                    <p className="text-[11px] text-[#546B5D]">
-                      Want to test quickly without typing?
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleQuickDemoLogin}
-                      className="w-full py-2.5 rounded-full bg-[#EFF8E2] hover:bg-[#E1F3CB] text-[#1E873C] text-xs font-extrabold transition"
-                    >
-                      1-Click Demo Login (Ananya Sharma)
-                    </button>
-                  </div>
                 </form>
               ) : (
                 <form onSubmit={handleRegisterSubmit} className="space-y-3">
@@ -1600,7 +1134,7 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
                     type="password"
                     value={regForm.password}
                     onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
-                    placeholder="Create Password / 4-digit PIN *"
+                    placeholder="Password (10 or more characters)"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#D7E8C7] text-sm focus:outline-none focus:border-[#2E9240]"
                   />
                   <textarea
@@ -1947,7 +1481,7 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
                             const found = coupons.find(
                               (c) => c.code.toLowerCase() === promoCode.trim().toLowerCase() && c.active
                             );
-                            if (found) {
+                            if (found && subtotal>=found.minOrder) {
                               setDiscountPct(found.type === "percent" ? found.value : 15);
                               setPromoMsg(`Applied ${found.code}!`);
                             } else {
@@ -1997,7 +1531,7 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
                         type="password"
                         value={createAcctPassword}
                         onChange={(e) => setCreateAcctPassword(e.target.value)}
-                        placeholder="Optional: Create Password (4+ chars) to save account"
+                        placeholder="Optional: Create Password (10+ chars) to save account"
                         className="w-full px-3.5 py-2.5 rounded-xl border border-[#D4EBC2] bg-[#F9FDF4] text-xs"
                       />
                     )}
@@ -2037,12 +1571,12 @@ export function StorefrontView({ outlet, requestedSlug }: StorefrontViewProps) {
                     </div>
                     {discountAmt > 0 && (
                       <div className="flex justify-between text-[#1E873C] font-bold">
-                        <span>Direct Promo ({discountPct}%)</span>
+                        <span>Discount ({applied?.code})</span>
                         <span>-₹{discountAmt}</span>
                       </div>
                     )}
                     <div className="flex justify-between">
-                      <span>GST (5%) + Packaging</span>
+                      <span>GST ({outlet.gstRate??5}%) + Packaging</span>
                       <span>₹{gst + packaging}</span>
                     </div>
                     <div className="flex justify-between text-base font-extrabold text-ink-950 pt-2 border-t border-gray-200">

@@ -17,22 +17,22 @@ import { usePos } from "@/context/PosContext";
 import { StatCard } from "@/components/ui/StatCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 
-const REVENUE_SERIES = [
-  { month: "Jul", amount: 42 },
-  { month: "Aug", amount: 54 },
-  { month: "Sep", amount: 61 },
-  { month: "Oct", amount: 73 },
-  { month: "Nov", amount: 86 },
-  { month: "Dec", amount: 98 },
-];
-
+import {supabaseRest} from "@/lib/supabase/client";
+import {getOutletAccessState} from "@/lib/subscription";
 export default function SuperAdminOverviewPage() {
   const { brandOutlets, demoLeads, tickets } = usePos();
 
-  const activeOutlets = brandOutlets.filter((b) => b.status === "active").length;
+  const [payments,setPayments]=React.useState<{paid_at:string;amount_paise:number}[]>([]);
+  React.useEffect(()=>{supabaseRest<typeof payments>("billing_events",{query:"select=paid_at,amount_paise&order=paid_at.desc"}).then(rows=>setPayments(rows||[])).catch(()=>setPayments([]))},[]);
+  const REVENUE_SERIES=Array.from({length:6},(_,i)=>{
+    const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-5+i);
+    return {month:d.toLocaleDateString("en-IN",{month:"short"}),amount:payments.filter(p=>new Date(p.paid_at).toISOString().slice(0,7)===d.toISOString().slice(0,7)).reduce((s,p)=>s+p.amount_paise/100,0)};
+  });
+  const peak=Math.max(1,...REVENUE_SERIES.map(r=>r.amount));
+  const activeOutlets = brandOutlets.filter((b) => b.status === "active" && getOutletAccessState(b).allowed).length;
   const totalArr = brandOutlets
-    .filter((b) => b.status !== "suspended")
-    .reduce((sum, b) => sum + b.annualFee, 0);
+    .filter((b) => b.status==="active" && b.paymentStatus==="paid" && getOutletAccessState(b).allowed)
+    .reduce((sum, b) => sum + (b.billingCycle==="monthly"?({"Core POS":1099,"Growth Suite":1899,Enterprise:2999}[b.plan]*12):b.annualFee), 0);
   const overdueCount = brandOutlets.filter((b) => b.paymentStatus !== "paid").length;
   const openTickets = tickets.filter((t) => t.status !== "Resolved").length;
   const storefrontCount = brandOutlets.filter((b) => b.addons.includes("Online Storefront")).length;
@@ -61,7 +61,7 @@ export default function SuperAdminOverviewPage() {
         <StatCard
           label="Annual Recurring Rev"
           value={`₹${totalArr.toLocaleString("en-IN")}`}
-          subtext="+22.4% vs last quarter"
+          subtext={`₹${Math.round(totalArr/12).toLocaleString("en-IN")} monthly recurring`}
           subtextTone="positive"
           icon={TrendingUp}
           iconBg="bg-[#FFDF8E]"
@@ -120,10 +120,10 @@ export default function SuperAdminOverviewPage() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-extrabold text-[#16212E]">SaaS Revenue Trajectory</h2>
-              <p className="text-xs text-[#64748B]">Monthly license &amp; add-on collections (index)</p>
+              <p className="text-xs text-[#64748B]">Subscription payments received</p>
             </div>
             <span className="px-3 py-1 rounded-full bg-[#E7F9EC] text-[#1E873C] text-xs font-extrabold">
-              +22.4% QoQ
+              ₹{REVENUE_SERIES.reduce((n,r)=>n+r.amount,0).toLocaleString("en-IN")}
             </span>
           </div>
           <div className="grid grid-cols-6 gap-3 items-end h-44 pt-4">
@@ -131,7 +131,7 @@ export default function SuperAdminOverviewPage() {
               <div key={bar.month} className="flex flex-col items-center gap-2 h-full justify-end">
                 <div className="w-full max-w-[44px] bg-[#F2F8EE] rounded-2xl h-full flex items-end overflow-hidden">
                   <div
-                    style={{ height: `${bar.amount}%` }}
+                    title={`₹${bar.amount}`} style={{height:`${bar.amount/peak*100}%`}}
                     className="w-full rounded-2xl bg-gradient-to-t from-[#268B3C] to-[#7CD85E] transition-all duration-500"
                   />
                 </div>

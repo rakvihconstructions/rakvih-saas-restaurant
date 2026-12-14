@@ -54,7 +54,7 @@ interface TableBookingSectionProps {
     timeSlot: string;
     seatingPreference: TableReservation["seatingPreference"];
     specialRequests?: string;
-  }) => TableReservation;
+  }) => Promise<TableReservation|null>;
 }
 
 const PARTY_SIZES = [1, 2, 3, 4, 5, 6, 8, 10, 12];
@@ -171,7 +171,7 @@ export function TableBookingSection({
 
   const slots = mealPeriod === "lunch" ? LUNCH_SLOTS : DINNER_SLOTS;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isAuthenticated) {
       onRequireLogin("login");
@@ -184,7 +184,7 @@ export function TableBookingSection({
     if (occasion) noteParts.push(`Occasion: ${occasion}`);
     if (specialNotes.trim()) noteParts.push(specialNotes.trim());
 
-    const created = onCreateReservation({
+    const created = await onCreateReservation({
       outletId,
       outletSlug,
       guestName: guestName.trim(),
@@ -196,6 +196,7 @@ export function TableBookingSection({
       seatingPreference: seatingZone,
       specialRequests: noteParts.length > 0 ? noteParts.join(" · ") : undefined,
     });
+    if(!created)return;
     setConfirmation(created);
     setSpecialNotes("");
   };
@@ -306,7 +307,7 @@ export function TableBookingSection({
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <h3 className={`text-2xl font-extrabold ${headingFontClass}`}>
-                Table Reservation Confirmed!
+                Reservation requested
               </h3>
               <p className={`text-xs sm:text-sm ${mutedTextClass}`}>
                 Your booking has been sent directly to {brandTitle}&apos;s floor host panel.

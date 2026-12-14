@@ -17,10 +17,10 @@ const PLANS = [
     features: [
       "Fast GST POS Billing (Offline + Cloud)",
       "Dine-in, Takeaway & Delivery Orders",
-      "Thermal ESC/POS Bill & KOT Printing",
+      "Print receipts through your browser",
       "Owner Admin Portal & Day-End Reports",
       "Role-Based Staff Permissions",
-      "24×7 Chat & Phone Support",
+      "Support ticket desk",
     ],
   },
   {
@@ -33,9 +33,9 @@ const PLANS = [
       "Everything in Core POS",
       "Kitchen Display System (KDS) + Token TV",
       "Captain Waiter App & QR Scan-and-Order",
-      "Recipe Inventory, Vendors & Wastage Logs",
+      "Inventory, Vendor Details & Wastage Logs",
       "Direct Online Storefront + Loyalty CRM",
-      "Swiggy & Zomato Order Integration",
+      "Four restaurant website designs",
     ],
   },
   {
@@ -46,11 +46,11 @@ const PLANS = [
     popular: false,
     features: [
       "Everything in Growth Suite",
-      "Multi-Outlet Central Menu & Pricing",
+      "Switch between assigned outlets",
       "Self-Order Kiosk Mode Included",
-      "Owner Mobile PWA with Real-Time Alerts",
-      "Dedicated Account Manager & Onboarding",
-      "Public API, Webhooks & Tally Sync",
+      "Owner Mobile Dashboard",
+      "Outlet onboarding checklist",
+      "Custom storefront domain setup",
     ],
   },
 ];
@@ -61,7 +61,7 @@ const ADDONS = [
   { name: "QR Scan-and-Order Menu", price: "₹3,500 / yr", desc: "Contactless dine-in ordering, waiter call & UPI pay" },
   { name: "Direct Online Storefront", price: "₹4,500 / yr", desc: "Branded zero-commission delivery & pickup website" },
   { name: "Self-Order Kiosk License", price: "₹5,000 / yr", desc: "Touchscreen QSR ordering & automatic token issue" },
-  { name: "Swiggy & Zomato Integration", price: "₹4,000 / yr", desc: "Auto order sync, menu push & rider OTP verification" },
+  { name: "Aggregator Integration", price: "Unavailable", desc: "Swiggy and Zomato sync are not available yet" },
 ];
 
 export default function PricingPage() {
@@ -176,7 +176,7 @@ export default function PricingPage() {
               </div>
 
               <Link
-                href="/contact"
+                href={`/contact?plan=${encodeURIComponent(plan.name.replace(" Chain",""))}&cycle=${billingCycle}`}
                 className={`mt-8 w-full py-3.5 rounded-full text-center text-sm font-extrabold transition block ${
                   plan.popular
                     ? "btn-shimmer bg-gradient-to-r from-[#38AA4C] to-[#268B3C] hover:from-[#2F9A42] hover:to-[#1F7732] text-white shadow-brand"

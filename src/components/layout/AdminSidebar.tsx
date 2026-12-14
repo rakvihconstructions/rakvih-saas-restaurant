@@ -2,8 +2,11 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Menu, X, LogOut, Search, Bell, Crown, ChevronDown } from "lucide-react";
+import { BrandLogo } from "@/components/ui/BrandLogo";
+import { usePos } from "@/context/PosContext";
+import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 export interface SidebarNavItem {
   label: string;
@@ -39,7 +42,32 @@ export function AdminSidebar({
   children,
 }: AdminSidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { authProfile, outletAccess } = usePos();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  const displayName = authProfile?.fullName || userName;
+  const displayRole =
+    authProfile?.role === "super_admin"
+      ? "Super Admin"
+      : authProfile?.role === "owner"
+        ? "Restaurant Owner"
+        : authProfile?.role === "staff"
+          ? "Staff"
+          : userRole;
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      const supabase = getSupabaseBrowserClient();
+      await supabase.auth.signOut();
+    } catch {
+      // ignore
+    }
+    router.replace("/login");
+    router.refresh();
+  };
 
   const navContent = (
     <div className="flex flex-col h-full bg-white text-[#1A2E22] relative overflow-hidden">
@@ -52,14 +80,10 @@ export function AdminSidebar({
         }}
       />
 
-      {/* Brand Header (Stacked layout so wide RAKVIH logo & console title are both 100% visible) */}
+      {/* Brand Header (Stacked layout so Rakvih Software logo & console title are both 100% visible) */}
       <div className="px-4 py-3.5 border-b border-[#EDF5E8] shrink-0 relative z-10 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <img
-            src="/images/rakvih-logo.png.webp"
-            alt={brandTitle}
-            className="h-9 w-auto max-w-[155px] object-contain"
-          />
+          <BrandLogo variant="light" size="sm" subtitle="Restaurant SaaS OS" />
           <button
             onClick={() => setMobileOpen(false)}
             className="lg:hidden p-1.5 rounded-xl text-[#4B6355] hover:bg-[#ECF9E6] shrink-0"
@@ -135,15 +159,19 @@ export function AdminSidebar({
         ))}
       </nav>
 
-      {/* Pro Plan Card (Matching Reference Image) */}
+      {/* Plan / Trial Status Card */}
       <div className="px-3.5 pb-3 shrink-0 relative z-10">
         <div className="rounded-2xl bg-[#F7FCF4] border border-[#E2F2DA] p-3 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="text-xs font-extrabold text-[#1A2E22] flex items-center gap-1.5">
               <Crown className="w-3.5 h-3.5 text-[#F5B025] shrink-0" />
-              <span>Pro Plan</span>
+              <span>{outletAccess?.isTrial ? "30-Day Trial" : "Active Plan"}</span>
             </p>
-            <p className="text-[10px] font-semibold text-[#7A9183] mt-0.5">Valid till Dec 2026</p>
+            <p className="text-[10px] font-semibold text-[#7A9183] mt-0.5">
+              {outletAccess?.daysRemaining !== null && outletAccess?.daysRemaining !== undefined
+                ? `${outletAccess.daysRemaining} days remaining`
+                : "Platform Access"}
+            </p>
           </div>
           <Link
             href="/pricing"
@@ -159,20 +187,22 @@ export function AdminSidebar({
         <div className="flex items-center justify-between gap-2 px-1.5 py-1">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-full bg-[#52B778] text-white flex items-center justify-center text-xs font-extrabold shrink-0">
-              {userName.slice(0, 1).toUpperCase()}
+              {displayName.slice(0, 1).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-extrabold text-[#1A2E22] truncate">{userName}</p>
-              <p className="text-[11px] text-[#7A9183] truncate">{userRole}</p>
+              <p className="text-xs font-extrabold text-[#1A2E22] truncate">{displayName}</p>
+              <p className="text-[11px] text-[#7A9183] truncate">{displayRole}</p>
             </div>
           </div>
-          <Link
-            href="/login"
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
             title="Sign out"
-            className="p-2 rounded-xl text-[#6D8276] hover:text-[#1A2E22] hover:bg-[#ECF9E6] transition shrink-0"
+            className="p-2 rounded-xl text-[#6D8276] hover:text-[#1A2E22] hover:bg-[#ECF9E6] transition shrink-0 disabled:opacity-50"
           >
             <LogOut className="w-4 h-4" />
-          </Link>
+          </button>
         </div>
       </div>
     </div>
@@ -246,9 +276,9 @@ export function AdminSidebar({
             </button>
             <div className="hidden sm:inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-white border border-[#E5EFE0]">
               <span className="w-7 h-7 rounded-full bg-[#52B778] text-white flex items-center justify-center text-xs font-extrabold">
-                {userName.slice(0, 1).toUpperCase()}
+                {displayName.slice(0, 1).toUpperCase()}
               </span>
-              <span className="text-xs font-bold text-[#1A2E22]">{userName.split(" ")[0]}</span>
+              <span className="text-xs font-bold text-[#1A2E22]">{displayName.split(" ")[0]}</span>
               <ChevronDown className="w-3.5 h-3.5 text-[#8AA092]" />
             </div>
           </div>

@@ -19,9 +19,13 @@ export function MarketingFooter() {
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const [failed,setFailed]=useState(false);
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim()) return;
+    setFailed(false);
+    const response=await fetch("/api/newsletter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email})}).catch(()=>null);
+    if(!response?.ok){setFailed(true);return}
     setSubscribed(true);
     setEmail("");
   };
@@ -84,7 +88,7 @@ export function MarketingFooter() {
           <div className="space-y-2.5 text-sm">
             <div className="flex items-center gap-2.5 text-white font-medium">
               <Phone className="w-4 h-4 text-[#6CE082] shrink-0" />
-              <span>+91 1800-212-8900 (24×7 Sales &amp; Onboarding)</span>
+              <span>+91 1800-212-8900 (Sales &amp; Onboarding)</span>
             </div>
             <div className="flex items-center gap-2.5 text-white font-medium">
               <Mail className="w-4 h-4 text-[#6CE082] shrink-0" />
@@ -105,10 +109,10 @@ export function MarketingFooter() {
               <ShieldCheck className="w-3.5 h-3.5 text-[#6CE082]" /> GST Ready
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] border border-amber-300/25 text-[11px] font-bold text-amber-200">
-              <Award className="w-3.5 h-3.5 text-[#F5B025]" /> ISO 27001
+              <Award className="w-3.5 h-3.5 text-[#F5B025]" /> Role-based access
             </span>
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] border border-emerald-300/20 text-[11px] font-bold text-emerald-100">
-              <Globe className="w-3.5 h-3.5 text-[#6CE082]" /> 99.95% Uptime
+              <Globe className="w-3.5 h-3.5 text-[#6CE082]" /> Cloud POS
             </span>
           </div>
         </div>
@@ -147,7 +151,6 @@ export function MarketingFooter() {
             <li><Link href="/contact" className="hover:text-[#7CE88F] transition">Book a Demo</Link></li>
             <li><Link href="/#blog" className="hover:text-[#7CE88F] transition">Blog &amp; Playbooks</Link></li>
             <li><Link href="/integrations" className="hover:text-[#7CE88F] transition">Integrations</Link></li>
-            <li><Link href="/login" className="hover:text-[#7CE88F] transition">Partner Login</Link></li>
           </ul>
         </div>
 
@@ -155,12 +158,12 @@ export function MarketingFooter() {
         <div className="lg:col-span-2">
           <h4 className="text-xs font-extrabold uppercase tracking-wider text-white mb-4">Restaurateur Digest</h4>
           <p className="text-xs text-emerald-100/70 leading-relaxed mb-3">
-            Weekly playbooks on food-cost control, Swiggy/Zomato margins, and GST updates.
+            Request playbooks on food-cost control, Swiggy/Zomato margins, and GST updates.
           </p>
           {subscribed ? (
             <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-[#7CE88F] text-xs font-bold flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>Subscribed! Welcome aboard.</span>
+              <span>Your request was saved.</span>
             </div>
           ) : (
             <form onSubmit={handleSubscribe} className="space-y-2.5">
@@ -178,6 +181,7 @@ export function MarketingFooter() {
               >
                 Subscribe Free
               </button>
+              {failed&&<p role="alert" className="text-xs">Could not save your request. Try again later.</p>}
             </form>
           )}
         </div>
@@ -189,10 +193,10 @@ export function MarketingFooter() {
           <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-5">
             <p>© {new Date().getFullYear()} RAKVIH Solutions Pvt. Ltd. All rights reserved.</p>
             <div className="flex flex-wrap items-center gap-4">
-              <Link href="/contact" className="hover:text-[#7CE88F] transition">Privacy Policy</Link>
-              <Link href="/contact" className="hover:text-[#7CE88F] transition">Terms of Service</Link>
-              <Link href="/contact" className="hover:text-[#7CE88F] transition">Refund Policy</Link>
-              <Link href="/contact" className="hover:text-[#7CE88F] transition">Security &amp; SLA</Link>
+              <Link href="/policies#privacy" className="hover:text-[#7CE88F] transition">Privacy Policy</Link>
+              <Link href="/policies#terms" className="hover:text-[#7CE88F] transition">Terms of Service</Link>
+              <Link href="/policies#refunds" className="hover:text-[#7CE88F] transition">Refund Policy</Link>
+              <Link href="/policies#security" className="hover:text-[#7CE88F] transition">Security &amp; SLA</Link>
             </div>
           </div>
 

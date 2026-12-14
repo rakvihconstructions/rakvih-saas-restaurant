@@ -46,8 +46,8 @@ const HERO_SLIDES: HeroSlide[] = [
     label: "POS Dashboard & Mobile",
     mobileLabel: "POS Cloud",
     shortSub: "Live cloud billing & analytics",
-    badge: "Trusted by 75,000+ Indian Restaurants & Chains",
-    mobileBadge: "75,000+ Indian Restaurants",
+    badge: "Built for Indian Restaurants & Chains",
+    mobileBadge: "For Indian Restaurants",
     image: "/images/hero-slide-1-pos.png",
     imageAlt: "DinePulse Restaurant POS dashboard on laptop and mobile ordering app",
     fit: "contain",
@@ -55,7 +55,7 @@ const HERO_SLIDES: HeroSlide[] = [
     titleHighlight: "effortlessly",
     titleGold: "fast.",
     subtitle:
-      "Run 3-second GST billing, kitchen KDS, captain apps, QR menus, Swiggy & Zomato sync, and recipe inventory from one unified platform.",
+      "Run GST billing, kitchen displays, captain apps, QR menus, direct orders and inventory from one platform.",
     primaryCta: { label: "Book a Free Demo", href: "/contact" },
     secondaryCta: { label: "View Plans & Pricing", href: "/pricing" },
     footerLeftTitle: "Desktop Billing + Mobile Guest Sync",
@@ -80,7 +80,7 @@ const HERO_SLIDES: HeroSlide[] = [
     titleGold: "billing.",
     subtitle:
       "Switch cleanly between Dine-In tables, Takeaway tokens, and Delivery orders with 1-tap ESC/POS thermal receipts and automated 5% GST.",
-    primaryCta: { label: "Try Live POS Terminal", href: "/pos" },
+    primaryCta: { label: "Book Free Demo", href: "/contact" },
     secondaryCta: { label: "Explore All Features", href: "/features" },
     footerLeftTitle: "80mm ESC/POS Thermal & Channel Switching",
     footerLeftSub: "Dine-In, Takeaway, Table & Delivery in one terminal",
@@ -104,7 +104,7 @@ const HERO_SLIDES: HeroSlide[] = [
     titleGold: "regulars.",
     subtitle:
       "Let diners scan table QRs to order and settle via UPI in seconds, while every order updates your guest CRM and kitchen KDS live.",
-    primaryCta: { label: "Launch Interactive Portal", href: "/portal" },
+    primaryCta: { label: "Request 30-Day Trial", href: "/contact" },
     secondaryCta: { label: "See Outlet Formats", href: "/outlets" },
     footerLeftTitle: "Table QR Tent + Direct UPI Storefront",
     footerLeftSub: "Instant kitchen KOT routing with zero third-party commission",
@@ -386,26 +386,26 @@ export function HeroBannerSlider() {
             <div className="animate-enter-left-2 grid grid-cols-3 gap-2 sm:gap-4 pt-3 sm:pt-5 lg:border-t lg:border-emerald-300/15 max-w-lg mx-auto lg:mx-0 tabular-nums">
               <div className="rounded-2xl lg:rounded-none bg-white/[0.06] lg:bg-transparent border border-emerald-300/15 lg:border-0 py-2.5 px-2 lg:p-0 text-center lg:text-left">
                 <p className="text-lg sm:text-2xl font-extrabold text-white">
-                  <AnimatedCounter end={75} suffix="K+" />
+                  <AnimatedCounter end={30} />
                 </p>
                 <p className="text-[10px] sm:text-xs font-semibold text-emerald-200/75">
-                  Active Outlets
+                  Trial Days
                 </p>
               </div>
               <div className="rounded-2xl lg:rounded-none bg-white/[0.06] lg:bg-transparent border border-emerald-300/15 lg:border-0 py-2.5 px-2 lg:p-0 text-center lg:text-left">
                 <p className="text-lg sm:text-2xl font-extrabold text-[#F8C146]">
-                  <AnimatedCounter end={2.8} decimals={1} suffix="s" />
+                  <AnimatedCounter end={4} />
                 </p>
                 <p className="text-[10px] sm:text-xs font-semibold text-emerald-200/75">
-                  Avg. GST Bill
+                  Website Designs
                 </p>
               </div>
               <div className="rounded-2xl lg:rounded-none bg-white/[0.06] lg:bg-transparent border border-emerald-300/15 lg:border-0 py-2.5 px-2 lg:p-0 text-center lg:text-left">
                 <p className="text-lg sm:text-2xl font-extrabold text-[#7CE88F]">
-                  <AnimatedCounter end={99.95} decimals={2} suffix="%" />
+                  <AnimatedCounter end={3} />
                 </p>
                 <p className="text-[10px] sm:text-xs font-semibold text-emerald-200/75">
-                  Cloud + Offline
+                  POS Plans
                 </p>
               </div>
             </div>

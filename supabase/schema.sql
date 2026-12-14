@@ -1,16 +1,10 @@
--- ============================================================================
--- DinePulse Restaurant POS Platform — Complete Single-Execution Supabase SQL
--- Paste this ENTIRE file into Supabase Dashboard → SQL Editor → Run (1 execution)
--- Includes: Tables, Indexes, RLS Policies, Realtime, and Full Initial Seed Data
--- ============================================================================
-
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-
+-- Production schema and upgrade from the previous DinePulse schema. No sample customers.
+BEGIN;
 -- ----------------------------------------------------------------------------
 -- 1. BRAND OUTLETS (Super Admin + Multi-Tenancy Root)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.brand_outlets (
-  id TEXT PRIMARY KEY DEFAULT ('bo-' || replace(uuid_generate_v4()::text, '-', '')),
+  id TEXT PRIMARY KEY DEFAULT ('bo-' || replace(gen_random_uuid()::text, '-', '')),
   brand_name TEXT NOT NULL,
   outlet_name TEXT NOT NULL,
   slug TEXT NOT NULL UNIQUE,
@@ -44,8 +38,8 @@ CREATE TABLE IF NOT EXISTS public.menu_categories (
 );
 
 CREATE TABLE IF NOT EXISTS public.menu_items (
-  id TEXT PRIMARY KEY DEFAULT ('item-' || replace(uuid_generate_v4()::text, '-', '')),
-  outlet_id TEXT NOT NULL DEFAULT 'bo-1',
+  id TEXT PRIMARY KEY DEFAULT ('item-' || replace(gen_random_uuid()::text, '-', '')),
+  outlet_id TEXT NOT NULL,
   category_id TEXT NOT NULL,
   sku TEXT,
   barcode TEXT,
@@ -69,8 +63,8 @@ CREATE TABLE IF NOT EXISTS public.menu_items (
 -- 3. DINING TABLES & FLOOR PLAN (Owner → POS / Captain / QR Ordering)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.dining_tables (
-  id TEXT PRIMARY KEY DEFAULT ('t-' || replace(uuid_generate_v4()::text, '-', '')),
-  outlet_id TEXT NOT NULL DEFAULT 'bo-1',
+  id TEXT PRIMARY KEY DEFAULT ('t-' || replace(gen_random_uuid()::text, '-', '')),
+  outlet_id TEXT NOT NULL,
   table_number TEXT NOT NULL,
   section TEXT NOT NULL DEFAULT 'Main Hall',
   seats INT NOT NULL DEFAULT 4,
@@ -85,8 +79,8 @@ CREATE TABLE IF NOT EXISTS public.dining_tables (
 -- 4. ORDERS & ORDER ITEMS (POS / Captain / KDS / Token TV / QR / Storefront / Kiosk)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.orders (
-  id TEXT PRIMARY KEY DEFAULT ('ord-' || replace(uuid_generate_v4()::text, '-', '')),
-  outlet_id TEXT NOT NULL DEFAULT 'bo-1',
+  id TEXT PRIMARY KEY DEFAULT ('ord-' || replace(gen_random_uuid()::text, '-', '')),
+  outlet_id TEXT NOT NULL,
   outlet_slug TEXT,
   order_number TEXT NOT NULL,
   token_number INT NOT NULL,
@@ -117,7 +111,7 @@ CREATE TABLE IF NOT EXISTS public.orders (
 );
 
 CREATE TABLE IF NOT EXISTS public.order_items (
-  id TEXT PRIMARY KEY DEFAULT ('oi-' || replace(uuid_generate_v4()::text, '-', '')),
+  id TEXT PRIMARY KEY DEFAULT ('oi-' || replace(gen_random_uuid()::text, '-', '')),
   order_id TEXT NOT NULL REFERENCES public.orders(id) ON DELETE CASCADE,
   menu_item_id TEXT,
   name TEXT NOT NULL,
@@ -135,8 +129,8 @@ CREATE TABLE IF NOT EXISTS public.order_items (
 -- 5. INVENTORY, WASTAGE, STAFF, CUSTOMERS & COUPONS (Owner Back Office)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.inventory_items (
-  id TEXT PRIMARY KEY DEFAULT ('inv-' || replace(uuid_generate_v4()::text, '-', '')),
-  outlet_id TEXT NOT NULL DEFAULT 'bo-1',
+  id TEXT PRIMARY KEY DEFAULT ('inv-' || replace(gen_random_uuid()::text, '-', '')),
+  outlet_id TEXT NOT NULL,
   name TEXT NOT NULL,
   category TEXT NOT NULL,
   unit TEXT NOT NULL DEFAULT 'kg',
@@ -149,8 +143,8 @@ CREATE TABLE IF NOT EXISTS public.inventory_items (
 );
 
 CREATE TABLE IF NOT EXISTS public.wastage_logs (
-  id TEXT PRIMARY KEY DEFAULT ('wst-' || replace(uuid_generate_v4()::text, '-', '')),
-  outlet_id TEXT NOT NULL DEFAULT 'bo-1',
+  id TEXT PRIMARY KEY DEFAULT ('wst-' || replace(gen_random_uuid()::text, '-', '')),
+  outlet_id TEXT NOT NULL,
   item_name TEXT NOT NULL,
   quantity NUMERIC(10, 2) NOT NULL,
   unit TEXT NOT NULL,
@@ -161,7 +155,7 @@ CREATE TABLE IF NOT EXISTS public.wastage_logs (
 );
 
 CREATE TABLE IF NOT EXISTS public.staff_members (
-  id TEXT PRIMARY KEY DEFAULT ('st-' || replace(uuid_generate_v4()::text, '-', '')),
+  id TEXT PRIMARY KEY DEFAULT ('st-' || replace(gen_random_uuid()::text, '-', '')),
   name TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('Owner', 'Store Manager', 'Cashier', 'Captain', 'Head Chef')),
   outlet TEXT NOT NULL DEFAULT 'Koramangala',
@@ -172,8 +166,8 @@ CREATE TABLE IF NOT EXISTS public.staff_members (
 );
 
 CREATE TABLE IF NOT EXISTS public.customers (
-  id TEXT PRIMARY KEY DEFAULT ('cus-' || replace(uuid_generate_v4()::text, '-', '')),
-  outlet_id TEXT NOT NULL DEFAULT 'bo-1',
+  id TEXT PRIMARY KEY DEFAULT ('cus-' || replace(gen_random_uuid()::text, '-', '')),
+  outlet_id TEXT NOT NULL,
   outlet_slug TEXT DEFAULT 'spice-route',
   source TEXT DEFAULT 'POS' CHECK (source IN ('POS', 'QR', 'Storefront')),
   name TEXT NOT NULL,
@@ -188,8 +182,8 @@ CREATE TABLE IF NOT EXISTS public.customers (
 );
 
 CREATE TABLE IF NOT EXISTS public.coupons (
-  id TEXT PRIMARY KEY DEFAULT ('cp-' || replace(uuid_generate_v4()::text, '-', '')),
-  outlet_id TEXT NOT NULL DEFAULT 'bo-1',
+  id TEXT PRIMARY KEY DEFAULT ('cp-' || replace(gen_random_uuid()::text, '-', '')),
+  outlet_id TEXT NOT NULL,
   code TEXT NOT NULL,
   description TEXT DEFAULT '',
   discount_type TEXT NOT NULL CHECK (discount_type IN ('percent', 'flat')),
@@ -204,7 +198,7 @@ CREATE TABLE IF NOT EXISTS public.coupons (
 -- 6. DEMO LEADS, SUPPORT TICKETS, AUDIT LOGS & ALERTS (Company & Super Admin)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.demo_leads (
-  id TEXT PRIMARY KEY DEFAULT ('ld-' || replace(uuid_generate_v4()::text, '-', '')),
+  id TEXT PRIMARY KEY DEFAULT ('ld-' || replace(gen_random_uuid()::text, '-', '')),
   name TEXT NOT NULL,
   restaurant_name TEXT NOT NULL,
   phone TEXT NOT NULL,
@@ -230,7 +224,7 @@ CREATE TABLE IF NOT EXISTS public.support_tickets (
 );
 
 CREATE TABLE IF NOT EXISTS public.audit_logs (
-  id TEXT PRIMARY KEY DEFAULT ('al-' || replace(uuid_generate_v4()::text, '-', '')),
+  id TEXT PRIMARY KEY DEFAULT ('al-' || replace(gen_random_uuid()::text, '-', '')),
   actor TEXT NOT NULL,
   action TEXT NOT NULL,
   target TEXT NOT NULL,
@@ -239,7 +233,7 @@ CREATE TABLE IF NOT EXISTS public.audit_logs (
 );
 
 CREATE TABLE IF NOT EXISTS public.owner_alerts (
-  id TEXT PRIMARY KEY DEFAULT ('oa-' || replace(uuid_generate_v4()::text, '-', '')),
+  id TEXT PRIMARY KEY DEFAULT ('oa-' || replace(gen_random_uuid()::text, '-', '')),
   alert_type TEXT NOT NULL,
   title TEXT NOT NULL,
   detail TEXT NOT NULL,
@@ -252,11 +246,11 @@ CREATE TABLE IF NOT EXISTS public.owner_alerts (
 -- 7. STOREFRONT CUSTOMER ACCOUNTS & TABLE RESERVATIONS
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.storefront_accounts (
-  id TEXT PRIMARY KEY DEFAULT ('sf-' || replace(uuid_generate_v4()::text, '-', '')),
+  id TEXT PRIMARY KEY DEFAULT ('sf-' || replace(gen_random_uuid()::text, '-', '')),
   name TEXT NOT NULL,
   phone TEXT NOT NULL,
   email TEXT DEFAULT '',
-  password TEXT NOT NULL,
+  password_hash TEXT,
   address TEXT DEFAULT '',
   outlet_slug TEXT DEFAULT 'spice-route',
   created_label TEXT NOT NULL DEFAULT 'Just now',
@@ -264,8 +258,8 @@ CREATE TABLE IF NOT EXISTS public.storefront_accounts (
 );
 
 CREATE TABLE IF NOT EXISTS public.table_reservations (
-  id TEXT PRIMARY KEY DEFAULT ('RES-' || upper(substr(replace(uuid_generate_v4()::text, '-', ''), 1, 6))),
-  outlet_id TEXT NOT NULL DEFAULT 'bo-1',
+  id TEXT PRIMARY KEY DEFAULT ('RES-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 6))),
+  outlet_id TEXT NOT NULL,
   outlet_slug TEXT NOT NULL DEFAULT 'spice-route',
   guest_name TEXT NOT NULL,
   guest_phone TEXT NOT NULL,
@@ -314,226 +308,389 @@ ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.owner_alerts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.storefront_accounts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.table_reservations ENABLE ROW LEVEL SECURITY;
+-- ----------------------------------------------------------------------------
+-- 12. SUPER ADMIN ACCOUNTS, PLATFORM SETTINGS & ANNOUNCEMENTS
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.platform_admins (
+  id TEXT PRIMARY KEY DEFAULT ('adm-' || replace(gen_random_uuid()::text, '-', '')),
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  role TEXT NOT NULL DEFAULT 'Founder / Super Admin' CHECK (role IN ('Founder / Super Admin', 'Platform Ops', 'Billing Admin', 'Support Lead')),
+  workspace_key TEXT NOT NULL UNIQUE,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  last_login_label TEXT NOT NULL DEFAULT 'Never',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
+CREATE TABLE IF NOT EXISTS public.platform_settings (
+  id TEXT PRIMARY KEY DEFAULT 'global',
+  default_gst TEXT NOT NULL DEFAULT '5% GST (2.5% CGST + 2.5% SGST)',
+  grace_days INT NOT NULL DEFAULT 7,
+  auto_suspend BOOLEAN NOT NULL DEFAULT TRUE,
+  services JSONB NOT NULL DEFAULT '[]'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.platform_announcements (
+  id TEXT PRIMARY KEY DEFAULT ('ann-' || replace(gen_random_uuid()::text, '-', '')),
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  audience TEXT NOT NULL DEFAULT 'All Outlets' CHECK (audience IN ('All Outlets', 'Growth Suite & Enterprise', 'Enterprise Only')),
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_label TEXT NOT NULL DEFAULT 'Just now',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.platform_admins ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.platform_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.platform_announcements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.brand_outlets
+  ADD COLUMN IF NOT EXISTS trial_ends_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS subscription_ends_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS public.user_profiles (
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL UNIQUE,
+  full_name TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'owner' CHECK (role IN ('super_admin', 'owner', 'staff')),
+  outlet_id TEXT REFERENCES public.brand_outlets(id) ON DELETE SET NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_profiles_outlet ON public.user_profiles(outlet_id);
+CREATE INDEX IF NOT EXISTS idx_user_profiles_role ON public.user_profiles(role);
+
+ALTER TABLE public.user_profiles ENABLE ROW LEVEL SECURITY;
+-- Ensure every operational table carries an outlet_id column
+ALTER TABLE public.staff_members
+  ADD COLUMN IF NOT EXISTS outlet_id TEXT;
+ALTER TABLE public.support_tickets
+  ADD COLUMN IF NOT EXISTS outlet_id TEXT;
+ALTER TABLE public.owner_alerts
+  ADD COLUMN IF NOT EXISTS outlet_id TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_staff_outlet ON public.staff_members(outlet_id);
+CREATE INDEX IF NOT EXISTS idx_tickets_outlet ON public.support_tickets(outlet_id);
+CREATE INDEX IF NOT EXISTS idx_alerts_outlet ON public.owner_alerts(outlet_id);
+CREATE INDEX IF NOT EXISTS idx_wastage_outlet ON public.wastage_logs(outlet_id);
+CREATE INDEX IF NOT EXISTS idx_coupons_outlet ON public.coupons(outlet_id);
+CREATE INDEX IF NOT EXISTS idx_storefront_accounts_slug ON public.storefront_accounts(outlet_slug);
+
+CREATE OR REPLACE FUNCTION public.auth_user_role()
+RETURNS TEXT
+LANGUAGE SQL
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT role FROM public.user_profiles
+  WHERE id = auth.uid() AND active = TRUE
+  LIMIT 1;
+$$;
+ALTER TABLE public.user_profiles ADD COLUMN IF NOT EXISTS staff_role text
+  CHECK (staff_role IN ('Cashier','Captain','Head Chef','Store Manager','Kiosk','Display'));
+ALTER TABLE public.brand_outlets
+  ADD COLUMN IF NOT EXISTS billing_cycle text NOT NULL DEFAULT 'annual' CHECK(billing_cycle in ('annual','monthly')),
+  ADD COLUMN IF NOT EXISTS gstin text,
+  ADD COLUMN IF NOT EXISTS fssai text,
+  ADD COLUMN IF NOT EXISTS gst_rate numeric(5,2) NOT NULL DEFAULT 5 CHECK(gst_rate BETWEEN 0 AND 100);
+ALTER TABLE public.storefront_accounts
+  ADD COLUMN IF NOT EXISTS password_hash text,
+  ADD COLUMN IF NOT EXISTS outlet_id text REFERENCES public.brand_outlets,
+  ADD COLUMN IF NOT EXISTS session_hash text,
+  ADD COLUMN IF NOT EXISTS session_until timestamptz;
+-- Existing plaintext credentials must be retired. Accounts without hashes require re-enrollment.
+UPDATE public.storefront_accounts a SET outlet_id=b.id FROM public.brand_outlets b WHERE a.outlet_slug=b.slug AND a.outlet_id IS NULL;
+ALTER TABLE public.storefront_accounts DROP COLUMN IF EXISTS password;
+CREATE UNIQUE INDEX IF NOT EXISTS unique_customer_phone ON public.storefront_accounts(outlet_id,phone) WHERE password_hash IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS unique_customer_email ON public.storefront_accounts(outlet_id,lower(email)) WHERE password_hash IS NOT NULL AND email<>'';
+ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS account_id text REFERENCES public.storefront_accounts,
+  ADD COLUMN IF NOT EXISTS gateway_reference text UNIQUE,
+  ADD COLUMN IF NOT EXISTS tracking_hash text,
+  ADD COLUMN IF NOT EXISTS request_id uuid;
+CREATE UNIQUE INDEX IF NOT EXISTS order_retry ON public.orders(outlet_id,request_id);
+ALTER TABLE public.table_reservations ADD COLUMN IF NOT EXISTS account_id text REFERENCES public.storefront_accounts;
+CREATE TABLE IF NOT EXISTS public.billing_events (
+  reference text PRIMARY KEY, outlet_id text NOT NULL REFERENCES public.brand_outlets,
+  amount_paise integer NOT NULL CHECK(amount_paise>0), cycle text NOT NULL,
+  paid_at timestamptz NOT NULL DEFAULT now(), valid_until timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS public.request_limits (
+  key text PRIMARY KEY, hits integer NOT NULL, expires_at timestamptz NOT NULL
+);
+CREATE TABLE IF NOT EXISTS public.order_counters (
+  outlet_id text PRIMARY KEY REFERENCES public.brand_outlets, last_token integer NOT NULL
+);
+CREATE OR REPLACE FUNCTION public.auth_user_outlet_id() RETURNS text LANGUAGE sql
+STABLE SECURITY DEFINER SET search_path='' AS $$
+  SELECT p.outlet_id FROM public.user_profiles p JOIN public.brand_outlets b ON b.id=p.outlet_id
+  WHERE p.id=auth.uid() AND p.active AND (p.role='owner' OR (p.role='staff' AND p.staff_role IS NOT NULL))
+  AND ((b.status='trial' AND b.trial_ends_at>now()) OR (b.status='active' AND b.subscription_ends_at>now()))
+$$;
+CREATE OR REPLACE FUNCTION public.operator_role() RETURNS text LANGUAGE sql
+STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT CASE WHEN role='staff' THEN staff_role ELSE role END FROM public.user_profiles
+ WHERE id=auth.uid() AND active
+$$;
+CREATE OR REPLACE FUNCTION public.session_verified() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT auth.uid() IS NOT NULL AND
+ (coalesce(auth.jwt()->>'aal','aal1')='aal2' OR NOT EXISTS(SELECT FROM auth.mfa_factors WHERE user_id=auth.uid() AND status='verified'))
+$$;
+REVOKE EXECUTE ON FUNCTION public.session_verified() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.session_verified() TO authenticated;
+-- Remove all policies previously shipped on the application tables. No public table grants.
 DO $$
-DECLARE
-  tbl TEXT;
+DECLARE t text; pol text;
 BEGIN
-  FOREACH tbl IN ARRAY ARRAY[
-    'brand_outlets', 'menu_categories', 'menu_items', 'dining_tables',
-    'orders', 'order_items', 'inventory_items', 'wastage_logs',
-    'staff_members', 'customers', 'coupons', 'demo_leads',
-    'support_tickets', 'audit_logs', 'owner_alerts',
-    'storefront_accounts', 'table_reservations'
-  ]
-  LOOP
-    EXECUTE format('DROP POLICY IF EXISTS "Allow all access" ON public.%I', tbl);
-    EXECUTE format('CREATE POLICY "Allow all access" ON public.%I FOR ALL USING (true) WITH CHECK (true)', tbl);
-  END LOOP;
+ FOR t IN SELECT unnest(ARRAY['brand_outlets','menu_categories','menu_items','dining_tables',
+  'orders','order_items','inventory_items','wastage_logs','staff_members','customers','coupons','demo_leads',
+  'support_tickets','audit_logs','owner_alerts','storefront_accounts','table_reservations',
+  'platform_admins','platform_settings','platform_announcements','user_profiles','billing_events','request_limits','order_counters'])
+ LOOP
+  EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',t);
+  FOR pol IN SELECT policyname FROM pg_policies WHERE tablename=t AND schemaname='public' AND
+   policyname IN ('Allow all access','Tenant isolated access','Public read','Public write','Users read own profile','Super admins manage profiles','admin','tenant','viewer','worker','self','assurance')
+  LOOP EXECUTE format('DROP POLICY %I ON public.%I',pol,t); END LOOP;
+  EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC, anon, authenticated',t);
+  EXECUTE format('GRANT ALL ON public.%I TO service_role',t);
+  IF t IN ('storefront_accounts','request_limits','order_counters') THEN CONTINUE; END IF;
+  EXECUTE format('GRANT SELECT,INSERT,UPDATE,DELETE ON public.%I TO authenticated',t);
+  EXECUTE format('CREATE POLICY assurance ON public.%I AS RESTRICTIVE TO authenticated USING (public.session_verified()) WITH CHECK (public.session_verified())',t);
+  EXECUTE format('CREATE POLICY admin ON public.%I TO authenticated USING (public.auth_user_role() = ''super_admin'')',t);
+  IF t IN ('menu_items','dining_tables','orders','inventory_items','wastage_logs','staff_members','customers','coupons','support_tickets','owner_alerts','table_reservations','billing_events') THEN
+   EXECUTE format('ALTER TABLE public.%I ALTER COLUMN outlet_id DROP DEFAULT',t);
+   IF t='billing_events' THEN
+    EXECUTE format('CREATE POLICY tenant ON public.%I FOR SELECT TO authenticated USING (outlet_id=public.auth_user_outlet_id() AND public.operator_role()=''owner'')',t);
+   ELSE
+    EXECUTE format('CREATE POLICY tenant ON public.%I TO authenticated USING (outlet_id=public.auth_user_outlet_id() AND public.operator_role()=''owner'')',t);
+   END IF;
+  END IF;
+ END LOOP;
 END $$;
-
--- ----------------------------------------------------------------------------
--- 10. SUPABASE REALTIME PUBLICATION (Idempotent)
--- ----------------------------------------------------------------------------
-DO $$
-DECLARE
-  rt_tbl TEXT;
+CREATE POLICY self ON public.user_profiles FOR SELECT TO authenticated USING (id=auth.uid());
+CREATE POLICY viewer ON public.brand_outlets FOR SELECT TO authenticated USING (id=public.auth_user_outlet_id());
+CREATE POLICY tenant ON public.brand_outlets FOR UPDATE TO authenticated USING
+ (id=public.auth_user_outlet_id() AND public.operator_role()='owner');
+-- Row policies alone cannot protect billing columns on the owner's own row.
+CREATE OR REPLACE FUNCTION public.guard_outlet() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE editable text[]:=ARRAY['theme','slug','website_config','hero_image','tagline','gstin','fssai','gst_rate'];
 BEGIN
-  FOREACH rt_tbl IN ARRAY ARRAY['orders', 'order_items', 'dining_tables', 'owner_alerts', 'table_reservations']
-  LOOP
-    IF NOT EXISTS (
-      SELECT 1 FROM pg_publication_tables
-      WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = rt_tbl
-    ) THEN
-      EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', rt_tbl);
-    END IF;
-  END LOOP;
+ IF current_user='authenticated' AND public.auth_user_role() IS DISTINCT FROM 'super_admin' THEN
+  IF OLD.plan='Enterprise' THEN editable:=editable||ARRAY['custom_domain']; END IF;
+  IF (to_jsonb(NEW)-editable) IS DISTINCT FROM (to_jsonb(OLD)-editable) THEN RAISE EXCEPTION 'Protected outlet fields'; END IF;
+ END IF;
+ RETURN NEW;
 END $$;
+DROP TRIGGER IF EXISTS protect_outlet ON public.brand_outlets;
+CREATE TRIGGER protect_outlet BEFORE UPDATE ON public.brand_outlets FOR EACH ROW EXECUTE FUNCTION public.guard_outlet();
+CREATE POLICY worker ON public.owner_alerts FOR INSERT TO authenticated WITH CHECK (outlet_id=public.auth_user_outlet_id() AND public.operator_role() IN ('Cashier','Store Manager','Captain'));
+CREATE POLICY viewer ON public.menu_categories FOR SELECT TO authenticated USING(public.auth_user_outlet_id() IS NOT NULL);
+CREATE POLICY viewer ON public.menu_items FOR SELECT TO authenticated USING(outlet_id=public.auth_user_outlet_id());
+CREATE POLICY viewer ON public.platform_announcements FOR SELECT TO authenticated USING(active AND public.auth_user_outlet_id() IS NOT NULL);
+CREATE POLICY viewer ON public.coupons FOR SELECT TO authenticated USING(outlet_id=public.auth_user_outlet_id() AND public.operator_role() IN ('Cashier','Store Manager'));
+CREATE POLICY worker ON public.dining_tables TO authenticated USING(outlet_id=public.auth_user_outlet_id() AND public.operator_role() IN ('Cashier','Captain','Store Manager'));
+CREATE POLICY viewer ON public.orders FOR SELECT TO authenticated USING(outlet_id=public.auth_user_outlet_id() AND public.operator_role() IN ('Cashier','Captain','Head Chef','Store Manager'));
+CREATE POLICY worker ON public.orders FOR UPDATE TO authenticated USING(outlet_id=public.auth_user_outlet_id() AND public.operator_role() IN ('Cashier','Captain','Head Chef','Store Manager'));
+CREATE POLICY tenant ON public.order_items TO authenticated USING (EXISTS(SELECT FROM public.orders o WHERE o.id=order_id AND o.outlet_id=public.auth_user_outlet_id()));
+CREATE OR REPLACE FUNCTION public.guard_kitchen() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE editable text[]:=ARRAY['kot_status','status'];
+BEGIN
+ IF current_user='authenticated' AND public.operator_role()='Head Chef' THEN
+  IF NEW.status NOT IN ('new','preparing','ready','served','completed') THEN RAISE EXCEPTION 'Protected order fields'; END IF;
+  IF (to_jsonb(NEW)-editable) IS DISTINCT FROM (to_jsonb(OLD)-editable) THEN RAISE EXCEPTION 'Protected order fields'; END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS protect_payment ON public.orders;
+CREATE TRIGGER protect_payment BEFORE UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION public.guard_kitchen();
 
--- ----------------------------------------------------------------------------
--- 11. INITIAL SEED DATA (Idempotent — Safe to run multiple times)
--- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.consume_limit(bucket text, maximum integer, seconds integer) RETURNS boolean
+LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE n integer;
+BEGIN
+ DELETE FROM public.request_limits WHERE expires_at < now();
+ INSERT INTO public.request_limits VALUES(bucket,1,now()+seconds*interval '1 second')
+ ON CONFLICT(key) DO UPDATE SET hits=public.request_limits.hits+1 RETURNING hits INTO n;
+ RETURN n<=maximum;
+END $$;
+-- One transaction for the ticket, line items, table assignment and CRM. Only the server can submit.
+CREATE OR REPLACE FUNCTION public.place_ticket(ticket jsonb, lines jsonb) RETURNS public.orders
+LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE o public.orders; prior public.orders; n integer;
+BEGIN
+ o:=jsonb_populate_record(NULL::public.orders,ticket);
+ PERFORM 1 FROM public.brand_outlets WHERE id=o.outlet_id AND
+ ((status='trial' AND trial_ends_at>now()) OR (status='active' AND subscription_ends_at>now())) FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Inactive outlet'; END IF;
+ SELECT * INTO prior FROM public.orders WHERE outlet_id=o.outlet_id AND request_id=o.request_id;
+ IF FOUND THEN RETURN prior; END IF;
+ INSERT INTO public.order_counters VALUES(o.outlet_id,(SELECT coalesce(max(token_number),0)+1 FROM public.orders WHERE outlet_id=o.outlet_id))
+ ON CONFLICT(outlet_id) DO UPDATE SET last_token=public.order_counters.last_token+1 RETURNING last_token INTO n;
+ o.id:=gen_random_uuid(); o.token_number:=n;
+ o.order_number:='RK-'||extract(year from now() AT TIME ZONE 'Asia/Kolkata')||'-'||n;
+ o.created_at:=now(); o.created_at_ms:=floor(extract(epoch from now())*1000);
+ o.rider_checked_in:=false; o.offline_queued:=false; o.kot_status:='pending';
+ IF o.table_id IS NOT NULL THEN
+  UPDATE public.dining_tables SET status='kot_sent',active_order_id=o.id WHERE id=o.table_id AND outlet_id=o.outlet_id AND active_order_id IS NULL AND o.status<>'completed';
+  IF o.status<>'completed' AND NOT FOUND THEN RAISE EXCEPTION 'Table unavailable'; END IF;
+ END IF;
+ INSERT INTO public.orders SELECT o.*;
+ IF jsonb_array_length(lines)=0 THEN RAISE EXCEPTION 'Empty ticket'; END IF;
+ INSERT INTO public.order_items(order_id,menu_item_id,name,price,quantity,veg_type,station,variant_name,addon_names,notes)
+ SELECT o.id,i.menu_item_id,i.name,i.price,i.quantity,i.veg_type,i.station,i.variant_name,i.addon_names,i.notes FROM jsonb_populate_recordset(NULL::public.order_items,lines) i;
+ RETURN o;
+END $$;
+-- Record a visit once, when payment is confirmed. Unpaid tickets do not earn points.
+CREATE OR REPLACE FUNCTION public.credit_visit() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE customer text;
+BEGIN
+ IF NEW.payment_status<>'paid' OR (TG_OP='UPDATE' AND OLD.payment_status='paid') OR
+    coalesce(length(NEW.customer_phone),0)<8 THEN RETURN NEW; END IF;
+ PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(NEW.outlet_id||':'||NEW.customer_phone,0));
+ SELECT id INTO customer FROM public.customers WHERE outlet_id=NEW.outlet_id AND phone=NEW.customer_phone LIMIT 1;
+ INSERT INTO public.customers(id,outlet_id,outlet_slug,source,name,phone,email,visits,total_spent,loyalty_points,tier)
+ VALUES(coalesce(customer,gen_random_uuid()::text),NEW.outlet_id,NEW.outlet_slug,CASE WHEN NEW.channel IN ('QR','Storefront') THEN NEW.channel ELSE 'POS' END,
+   NEW.customer_name,NEW.customer_phone,NEW.customer_email,1,NEW.total,round(NEW.total/20),
+   CASE WHEN NEW.total>=15000 THEN 'Platinum' WHEN NEW.total>=6000 THEN 'Gold' ELSE 'Silver' END)
+ ON CONFLICT(id) DO UPDATE SET visits=public.customers.visits+1,total_spent=public.customers.total_spent+excluded.total_spent,
+   tier=CASE WHEN public.customers.total_spent+excluded.total_spent>=15000 THEN 'Platinum' WHEN public.customers.total_spent+excluded.total_spent>=6000 THEN 'Gold' ELSE 'Silver' END,
+   loyalty_points=public.customers.loyalty_points+excluded.loyalty_points,updated_at=now();
+ RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS credit_visit ON public.orders;
+CREATE TRIGGER credit_visit AFTER INSERT OR UPDATE OF payment_status ON public.orders FOR EACH ROW EXECUTE FUNCTION public.credit_visit();
+CREATE OR REPLACE FUNCTION public.record_renewal(outlet text, payment_ref text, amount integer, cycle_name text)
+RETURNS timestamptz LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE expiry timestamptz; b public.brand_outlets;
+BEGIN
+ SELECT * INTO STRICT b FROM public.brand_outlets WHERE id=outlet FOR UPDATE;
+ IF b.status='suspended' OR cycle_name NOT IN ('monthly','annual') OR length(payment_ref)<5 THEN RAISE EXCEPTION 'Invalid renewal'; END IF;
+ expiry:=greatest(now(),b.subscription_ends_at,b.trial_ends_at)+CASE WHEN cycle_name='annual' THEN interval '1 year' ELSE interval '1 month' END;
+ INSERT INTO public.billing_events VALUES(payment_ref,outlet,amount,cycle_name,now(),expiry) ON CONFLICT DO NOTHING;
+ IF NOT FOUND THEN
+  SELECT valid_until INTO STRICT expiry FROM public.billing_events WHERE reference=payment_ref AND outlet_id=outlet AND amount_paise=amount AND cycle=cycle_name;
+  RETURN expiry;
+ END IF;
+ UPDATE public.brand_outlets SET status='active',payment_status='paid',billing_cycle=cycle_name,subscription_ends_at=expiry,renewal_date=to_char(expiry,'DD Mon YYYY') WHERE id=outlet;
+ RETURN expiry;
+END $$;
+REVOKE EXECUTE ON FUNCTION public.place_ticket(jsonb,jsonb), public.consume_limit(text,integer,integer),public.record_renewal(text,text,integer,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.place_ticket(jsonb,jsonb), public.consume_limit(text,integer,integer),public.record_renewal(text,text,integer,text) TO service_role;
+DO $$ DECLARE t text;
+BEGIN
+ IF EXISTS(SELECT FROM pg_publication WHERE pubname='supabase_realtime') THEN
+ FOREACH t IN ARRAY ARRAY['orders','order_items','dining_tables','menu_items','table_reservations','owner_alerts'] LOOP
+ IF NOT EXISTS (SELECT FROM pg_publication_tables WHERE pubname='supabase_realtime' AND schemaname='public' AND tablename=t)
+ THEN EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I',t); END IF;
+ END LOOP;
+ END IF;
+END $$;
+CREATE TABLE IF NOT EXISTS public.owner_outlets(user_id uuid REFERENCES public.user_profiles ON DELETE CASCADE,outlet_id text REFERENCES public.brand_outlets ON DELETE CASCADE,PRIMARY KEY(user_id,outlet_id));
+ALTER TABLE public.owner_outlets ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.owner_outlets FROM PUBLIC,authenticated,anon;
+GRANT ALL ON public.owner_outlets TO service_role;
+INSERT INTO public.owner_outlets SELECT id,outlet_id FROM public.user_profiles WHERE role='owner' AND outlet_id IS NOT NULL ON CONFLICT DO NOTHING;
+CREATE OR REPLACE FUNCTION public.activate_restaurant(lead_id text,owner_id uuid,package text,fee integer,modules text[],web_slug text,branch text DEFAULT 'Main Branch')
+RETURNS public.brand_outlets LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE l public.demo_leads; b public.brand_outlets; expiry timestamptz:=now()+interval '30 days';
+BEGIN
+ SELECT * INTO STRICT l FROM public.demo_leads WHERE id=lead_id AND status<>'Converted' FOR UPDATE;
+ INSERT INTO public.brand_outlets(brand_name,outlet_name,slug,owner_email,city,outlet_type,plan,status,renewal_date,trial_ends_at,annual_fee,payment_status,addons,billing_cycle,website_config,onboarding_steps)
+ VALUES(l.restaurant_name,branch,web_slug,l.email,l.city,l.outlet_type,package,'trial',to_char(expiry,'DD Mon YYYY'),expiry,fee,'due',modules,
+ CASE WHEN l.outlet_count LIKE '% · monthly' THEN 'monthly' ELSE 'annual' END,
+ jsonb_build_object('published',false,'template','street-bistro','contactPhone',l.phone,'contactEmail',l.email),
+ '[{"label":"Publish menu","done":false},{"label":"Verify invoice profile","done":false},{"label":"Test printer","done":false},{"label":"Train staff","done":false}]') RETURNING * INTO b;
+ INSERT INTO public.user_profiles(id,email,full_name,role,outlet_id) VALUES(owner_id,l.email,l.name,'owner',b.id) ON CONFLICT(id) DO NOTHING;
+ IF NOT EXISTS(SELECT FROM public.user_profiles WHERE id=owner_id AND role='owner' AND email=l.email AND active) THEN RAISE EXCEPTION 'Invalid owner'; END IF;
+ INSERT INTO public.owner_outlets SELECT owner_id,outlet_id FROM public.user_profiles WHERE id=owner_id AND outlet_id IS NOT NULL ON CONFLICT DO NOTHING;
+ INSERT INTO public.owner_outlets VALUES(owner_id,b.id) ON CONFLICT DO NOTHING;
+ INSERT INTO public.staff_members(outlet_id,name,role,outlet,phone,permissions) VALUES(b.id,l.name,'Owner',b.outlet_name,l.phone,ARRAY['POS Billing','Menu','Reports']);
+ INSERT INTO public.menu_items(outlet_id,category_id,name,price,channel_prices,available,image)
+ VALUES(b.id,'cat-starters','Sample dish',250,'{"takeaway":250,"dineIn":250,"swiggy":250,"zomato":250}',false,'/themes/bistro.jpg');
+ INSERT INTO public.dining_tables(outlet_id,table_number) SELECT b.id,'T-0'||n FROM generate_series(1,4) n;
+ UPDATE public.demo_leads SET status='Converted' WHERE id=l.id;
+ INSERT INTO public.audit_logs(id,actor,action,target,timestamp_label) VALUES(gen_random_uuid(),'Provisioning','Created restaurant trial',b.id,'Just now');
+ RETURN b;
+END $$;
+REVOKE EXECUTE ON FUNCTION public.activate_restaurant(text,uuid,text,integer,text[],text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.activate_restaurant(text,uuid,text,integer,text[],text,text) TO service_role;
+CREATE OR REPLACE FUNCTION public.settle_ticket(ticket_id text,mode text,discount numeric,expected_subtotal numeric)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE o public.orders; tax numeric;
+BEGIN
+ IF NOT public.session_verified() OR public.operator_role() NOT IN ('owner','Store Manager','Cashier','Captain') OR mode NOT IN ('Cash','Card','UPI','Split') THEN RAISE EXCEPTION 'Unauthorized'; END IF;
+ SELECT * INTO STRICT o FROM public.orders WHERE outlet_id=public.auth_user_outlet_id() AND id=ticket_id AND subtotal=expected_subtotal AND payment_status='pending' AND status<>'cancelled' FOR UPDATE;
+ IF discount IS NULL OR discount<0 OR discount>o.subtotal OR (public.operator_role()='Captain' AND discount<>o.discount_amount) THEN RAISE EXCEPTION 'Invalid discount'; END IF;
+ SELECT round((o.subtotal-discount)*gst_rate/200,2) INTO STRICT tax FROM public.brand_outlets WHERE id=o.outlet_id;
+ UPDATE public.orders SET payment_mode=mode,payment_status='paid',cgst=tax,sgst=tax,discount_amount=discount,total=round(o.subtotal-discount+2*tax+o.packaging_charge),
+ status=CASE WHEN o.order_type='dine-in' THEN 'completed' ELSE o.status END WHERE id=ticket_id RETURNING * INTO o;
+ RETURN jsonb_build_object('paymentMode',mode,'paymentStatus','paid','cgst',tax,'sgst',tax,'status',o.status,'total',o.total,'discountAmount',discount);
+END $$;
+REVOKE EXECUTE ON FUNCTION public.settle_ticket(text,text,numeric,numeric) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.settle_ticket(text,text,numeric,numeric) TO authenticated;
+CREATE OR REPLACE FUNCTION public.release_paid_table() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF ((NEW.payment_status='paid' AND OLD.payment_status='pending') OR NEW.status='cancelled') AND NEW.table_id IS NOT NULL THEN
+  UPDATE public.dining_tables SET status='free',active_order_id=NULL,waiter_call_pending=false WHERE id=NEW.table_id AND outlet_id=NEW.outlet_id AND active_order_id=NEW.id;
+ END IF;
+ RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS release_table ON public.orders;
+CREATE TRIGGER release_table AFTER UPDATE ON public.orders FOR EACH ROW EXECUTE FUNCTION public.release_paid_table();
+REVOKE UPDATE ON public.orders FROM authenticated;
+GRANT UPDATE(status,kot_status) ON public.orders TO authenticated;
+REVOKE INSERT,DELETE ON public.orders FROM authenticated;
+REVOKE INSERT,UPDATE,DELETE ON public.order_items FROM authenticated;
+GRANT UPDATE(prepared) ON public.order_items TO authenticated;
 
--- Brand Outlets
-INSERT INTO public.brand_outlets (id, brand_name, outlet_name, slug, workspace_key, custom_domain, theme, tagline, hero_image, city, outlet_type, plan, status, renewal_date, annual_fee, payment_status, addons, onboarding_steps)
-VALUES
-  ('bo-1', 'Spice Route Hospitality', 'Koramangala Flagship', 'spice-route', 'spiceroute-hq', 'order.spiceroutekitchen.in', 'crimson', 'Heirloom North Indian Tandoor & Slow-Cooked Curries', 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=900&q=80', 'Bengaluru', 'Fine Dine', 'Enterprise', 'active', '15 Nov 2027', 28000, 'paid', ARRAY['KDS', 'Token Display', 'Captain App', 'QR Ordering', 'Online Storefront', 'Self-Order Kiosk', 'Swiggy/Zomato Sync', 'Inventory Pro'], '[{"label":"Menu & Variants Uploaded","done":true},{"label":"GST & Invoice Profile Verified","done":true},{"label":"ESC/POS Thermal Printers Tested","done":true},{"label":"Staff & Captain Training Done","done":true}]'::jsonb),
-  ('bo-2', 'Chai & Toast Co.', 'Bandra West Cafe', 'chai-and-toast', 'chaiandtoast-hq', '', 'amber', 'Small-Batch Chai, Artisan Sourdough & Specialty Coffee', 'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=900&q=80', 'Mumbai', 'Cafe & Bakery', 'Growth Suite', 'active', '22 Dec 2026', 18000, 'due', ARRAY['KDS', 'Token Display', 'Captain App', 'QR Ordering', 'Online Storefront', 'Swiggy/Zomato Sync', 'Inventory Pro'], '[{"label":"Menu & Variants Uploaded","done":true},{"label":"GST & Invoice Profile Verified","done":true},{"label":"ESC/POS Thermal Printers Tested","done":true},{"label":"Staff & Captain Training Done","done":false}]'::jsonb),
-  ('bo-3', 'Madras Filter House', 'Adyar Express QSR', 'madras-filter-house', 'madrasfilter-hq', '', 'emerald', 'Authentic Ghee Podi Dosas & Kumbakonam Degree Coffee', 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=900&q=80', 'Chennai', 'QSR & Fast Food', 'Core POS', 'trial', '28 Dec 2026', 10000, 'paid', ARRAY[]::TEXT[], '[{"label":"Menu & Variants Uploaded","done":true},{"label":"GST & Invoice Profile Verified","done":true},{"label":"ESC/POS Thermal Printers Tested","done":false},{"label":"Staff & Captain Training Done","done":false}]'::jsonb),
-  ('bo-4', 'Biryani Syndicate', 'Jubilee Hills Cloud Kitchen', 'biryani-syndicate', 'biryanisyndicate-hq', 'biryanisyndicate.in', 'indigo', 'Royal Hyderabadi Dum Biryanis & Kebabs Delivered Hot', 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=900&q=80', 'Hyderabad', 'Cloud Kitchen', 'Growth Suite', 'suspended', '01 Dec 2026', 18000, 'overdue', ARRAY['KDS', 'Swiggy/Zomato Sync', 'Online Storefront'], '[{"label":"Menu & Variants Uploaded","done":true},{"label":"GST & Invoice Profile Verified","done":true},{"label":"ESC/POS Thermal Printers Tested","done":true},{"label":"Staff & Captain Training Done","done":true}]'::jsonb)
-ON CONFLICT (id) DO NOTHING;
-
--- Menu Categories
-INSERT INTO public.menu_categories (id, name, icon, sort_order)
-VALUES
-  ('cat-starters', 'Starters & Tandoor', 'Flame', 1),
-  ('cat-mains', 'Signature Curries', 'UtensilsCrossed', 2),
-  ('cat-biryani', 'Biryani & Rice', 'Soup', 3),
-  ('cat-breads', 'Artisan Breads', 'Croissant', 4),
-  ('cat-burgers', 'QSR Bowls & Wraps', 'Sandwich', 5),
-  ('cat-beverages', 'Craft Beverages', 'Coffee', 6),
-  ('cat-desserts', 'Desserts', 'IceCream', 7)
-ON CONFLICT (id) DO NOTHING;
-
--- Menu Items (All 4 Tenants)
-INSERT INTO public.menu_items (id, outlet_id, category_id, name, description, price, channel_prices, veg_type, image, station, variants, addons, available, bestseller, prep_time_mins, recipe_summary)
-VALUES
-  ('item-1', 'bo-1', 'cat-starters', 'Smoked Paneer Tikka', 'Char-grilled cottage cheese marinated in Kashmiri chilli, hung curd, and roasted ajwain.', 320, '{"dineIn":320,"takeaway":320,"swiggy":360,"zomato":360}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=600&q=80', 'Tandoor', '[{"id":"v-reg","name":"Regular (6 pcs)","priceDelta":0},{"id":"v-lrg","name":"Platter (10 pcs)","priceDelta":160}]'::jsonb, '[{"id":"a-mint","name":"Extra Mint Chutney","price":30},{"id":"a-cheese","name":"Melted Cheese Dip","price":60}]'::jsonb, true, true, 14, '220g Malai Paneer, 40g Hung Curd, 15g Tandoori Masala'),
-  ('item-2', 'bo-1', 'cat-starters', 'Murgh Malai Kebab', 'Tender boneless chicken morsels glazed with cream, cardamom, and green chilli.', 380, '{"dineIn":380,"takeaway":380,"swiggy":425,"zomato":425}'::jsonb, 'non-veg', 'https://images.unsplash.com/photo-1599487488170-d11ec9c172f0?auto=format&fit=crop&w=600&q=80', 'Tandoor', '[{"id":"v-reg","name":"6 Pieces","priceDelta":0},{"id":"v-lrg","name":"10 Pieces","priceDelta":190}]'::jsonb, '[{"id":"a-rumali","name":"Side Rumali Roti","price":55}]'::jsonb, true, true, 16, '240g Chicken Tikka Cut, 45ml Fresh Cream, 10g Butter'),
-  ('item-3', 'bo-1', 'cat-starters', 'Crispy Lotus Stem Honey Chilli', 'Wok-tossed crunchy lotus stem finished with toasted sesame and scallions.', 295, '{"dineIn":295,"takeaway":295,"swiggy":335,"zomato":335}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=600&q=80', 'Main Kitchen', '[{"id":"v-std","name":"Standard","priceDelta":0}]'::jsonb, '[{"id":"a-sesame","name":"Extra Chilli Oil","price":35}]'::jsonb, true, false, 10, '180g Lotus Stem, 20ml Honey, 15ml Chilli Garlic Sauce'),
-  ('item-4', 'bo-1', 'cat-mains', 'Old Delhi Butter Chicken', 'Tandoor-roasted chicken simmered in a velvety heirloom tomato and fenugreek makhani gravy.', 440, '{"dineIn":440,"takeaway":440,"swiggy":495,"zomato":495}'::jsonb, 'non-veg', 'https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=600&q=80', 'Main Kitchen', '[{"id":"v-half","name":"Regular Bowl","priceDelta":0},{"id":"v-full","name":"Family Handi","priceDelta":240}]'::jsonb, '[{"id":"a-butter","name":"Extra White Butter","price":45},{"id":"a-naan","name":"Pair with Garlic Naan","price":85}]'::jsonb, true, true, 15, '250g Tandoori Chicken, 180ml Makhani Base, 30g Butter'),
-  ('item-5', 'bo-1', 'cat-mains', 'Dal Bukhara 24-Hour', 'Slow-simmered black urad lentils finished overnight over charcoal with cream and butter.', 340, '{"dineIn":340,"takeaway":340,"swiggy":385,"zomato":385}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=600&q=80', 'Main Kitchen', '[{"id":"v-reg","name":"Regular","priceDelta":0},{"id":"v-lrg","name":"Large Handi","priceDelta":150}]'::jsonb, '[{"id":"a-cream","name":"Extra Cream Swirl","price":35}]'::jsonb, true, true, 8, '200g Cooked Black Urad, 35g Butter, 30ml Cream'),
-  ('item-6', 'bo-1', 'cat-biryani', 'Hyderabadi Dum Chicken Biryani', 'Aged basmati layered with saffron, caramelized onions, and spiced chicken cooked under dum.', 390, '{"dineIn":390,"takeaway":390,"swiggy":440,"zomato":440}'::jsonb, 'non-veg', 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80', 'Main Kitchen', '[{"id":"v-reg","name":"Single Handi","priceDelta":0},{"id":"v-jumbo","name":"Jumbo (Serves 2-3)","priceDelta":280}]'::jsonb, '[{"id":"a-egg","name":"Add Boiled Egg","price":35},{"id":"a-salan","name":"Extra Mirchi Ka Salan","price":40}]'::jsonb, true, true, 12, '180g Basmati Rice, 220g Marinated Chicken, 1g Saffron'),
-  ('item-7', 'bo-1', 'cat-biryani', 'Subz Zafrani Dum Biryani', 'Seasonal vegetables and paneer slow-cooked with rose water, mint, and long-grain basmati.', 320, '{"dineIn":320,"takeaway":320,"swiggy":360,"zomato":360}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=600&q=80', 'Main Kitchen', '[{"id":"v-reg","name":"Single Handi","priceDelta":0}]'::jsonb, '[{"id":"a-raita","name":"Burani Raita","price":45}]'::jsonb, true, false, 11, '180g Basmati Rice, 150g Mixed Veg, 50g Paneer'),
-  ('item-8', 'bo-1', 'cat-breads', 'Burnt Garlic Butter Naan', 'Crisp clay-oven leavened flatbread brushed with roasted garlic and cultured butter.', 85, '{"dineIn":85,"takeaway":85,"swiggy":99,"zomato":99}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=600&q=80', 'Tandoor', '[{"id":"v-1","name":"1 Piece","priceDelta":0}]'::jsonb, '[{"id":"a-cheese","name":"Stuffed Cheese","price":50}]'::jsonb, true, false, 6, '90g Refined Flour Dough, 12g Butter, 8g Garlic'),
-  ('item-9', 'bo-1', 'cat-burgers', 'Peri-Peri Paneer Kathi Roll', 'Flaky Malabar paratha wrapped around smoky peri-peri paneer, pickled onions, and mint mayo.', 220, '{"dineIn":220,"takeaway":220,"swiggy":255,"zomato":255}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1626700051175-6818013e1d4f?auto=format&fit=crop&w=600&q=80', 'Main Kitchen', '[{"id":"v-reg","name":"Regular Roll","priceDelta":0},{"id":"v-combo","name":"Meal Combo (+ Fries & Drink)","priceDelta":120}]'::jsonb, '[{"id":"a-cheese","name":"Extra Cheese Slice","price":40}]'::jsonb, true, true, 8, '1 Paratha, 120g Paneer, 25g Peri-Peri Mayo'),
-  ('item-10', 'bo-1', 'cat-burgers', 'Double Smash Chicken Burger', 'Crispy smashed chicken patties, aged cheddar, house gherkins, and chipotle glaze in brioche.', 275, '{"dineIn":275,"takeaway":275,"swiggy":315,"zomato":315}'::jsonb, 'non-veg', 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80', 'Main Kitchen', '[{"id":"v-single","name":"Burger Only","priceDelta":0},{"id":"v-combo","name":"Combo (+ Fries & Iced Tea)","priceDelta":135}]'::jsonb, '[{"id":"a-jalapeno","name":"Jalapenos & Extra Cheese","price":50}]'::jsonb, true, false, 9, '1 Brioche Bun, 160g Chicken Patty, 2 Cheese Slices'),
-  ('item-11', 'bo-1', 'cat-beverages', 'Artisanal Cold Brew Tonic', '18-hour Chikmagalur single-origin cold brew poured over botanical tonic and orange peel.', 185, '{"dineIn":185,"takeaway":185,"swiggy":210,"zomato":210}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80', 'Bar & Beverages', '[{"id":"v-reg","name":"Regular (300ml)","priceDelta":0},{"id":"v-lrg","name":"Large (450ml)","priceDelta":55}]'::jsonb, '[{"id":"a-espresso","name":"Extra Espresso Shot","price":50}]'::jsonb, true, false, 4, '120ml Cold Brew Concentrate, 150ml Tonic Water'),
-  ('item-12', 'bo-1', 'cat-beverages', 'Kesar Mango Lassi', 'Ratnagiri Alphonso mango churned with thick house-set yogurt and crushed pistachios.', 165, '{"dineIn":165,"takeaway":165,"swiggy":190,"zomato":190}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1527661591475-527312dd65f5?auto=format&fit=crop&w=600&q=80', 'Bar & Beverages', '[{"id":"v-reg","name":"Tall Glass","priceDelta":0}]'::jsonb, '[]'::jsonb, true, false, 4, '120g Curd, 80g Alphonso Pulp, 5g Pistachio'),
-  ('item-13', 'bo-1', 'cat-desserts', 'Warm Gulab Jamun Cheesecake', 'Baked cardamom New York cheesecake crowned with warm saffron syrup gulab jamun.', 245, '{"dineIn":245,"takeaway":245,"swiggy":275,"zomato":275}'::jsonb, 'egg', 'https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=600&q=80', 'Desserts', '[{"id":"v-slice","name":"1 Slice","priceDelta":0}]'::jsonb, '[{"id":"a-icecream","name":"Vanilla Bean Scoop","price":65}]'::jsonb, true, true, 5, '140g Cheesecake Slice, 1 Gulab Jamun, 10ml Syrup'),
-  ('ct-1', 'bo-2', 'cat-starters', 'Avocado & Burrata Sourdough Toast', 'Artisan country sourdough topped with smashed Hass avocado, creamy burrata, and chilli oil.', 345, '{"dineIn":345,"takeaway":345,"swiggy":385,"zomato":385}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=600&q=80', 'Main Kitchen', '[{"id":"v-std","name":"2 Slices","priceDelta":0}]'::jsonb, '[{"id":"a-egg","name":"Add Poached Egg","price":55}]'::jsonb, true, true, 8, NULL),
-  ('ct-2', 'bo-2', 'cat-beverages', 'Bandra Masala Cutting Chai', 'Slow-brewed Assam CTC with crushed ginger, green cardamom, and fresh lemongrass.', 110, '{"dineIn":110,"takeaway":110,"swiggy":130,"zomato":130}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1571934811356-5cc061b6821f?auto=format&fit=crop&w=600&q=80', 'Bar & Beverages', '[{"id":"v-cup","name":"Single Cup","priceDelta":0},{"id":"v-flask","name":"Flask (Serves 4)","priceDelta":240}]'::jsonb, '[{"id":"a-bun","name":"Pair with Bun Maska","price":75}]'::jsonb, true, true, 5, NULL),
-  ('ct-3', 'bo-2', 'cat-breads', 'Truffle Mushroom Butter Croissant', 'Flaky French-butter croissant stuffed with roasted cremini mushrooms and truffle cream.', 290, '{"dineIn":290,"takeaway":290,"swiggy":325,"zomato":325}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=600&q=80', 'Main Kitchen', '[{"id":"v-1","name":"Single","priceDelta":0}]'::jsonb, '[{"id":"a-cheese","name":"Aged Cheddar Melt","price":50}]'::jsonb, true, false, 7, NULL),
-  ('ct-4', 'bo-2', 'cat-beverages', 'Vietnamese Iced Latte', 'Double-shot dark roast espresso layered over chilled condensed milk and ice.', 215, '{"dineIn":215,"takeaway":215,"swiggy":245,"zomato":245}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80', 'Bar & Beverages', '[{"id":"v-reg","name":"Tall Glass","priceDelta":0}]'::jsonb, '[{"id":"a-oat","name":"Switch to Oat Milk","price":60}]'::jsonb, true, true, 4, NULL),
-  ('mf-1', 'bo-3', 'cat-mains', 'Ghee Podi Masala Dosa', 'Crisp fermented crepe roasted in pure cow ghee, dusted with gun-powder podi and potato masala.', 165, '{"dineIn":165,"takeaway":165,"swiggy":195,"zomato":195}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=600&q=80', 'Main Kitchen', '[{"id":"v-std","name":"Single Dosa","priceDelta":0}]'::jsonb, '[{"id":"a-ghee","name":"Extra Cow Ghee","price":35}]'::jsonb, true, true, 8, NULL),
-  ('mf-2', 'bo-3', 'cat-beverages', 'Kumbakonam Degree Filter Coffee', 'Fresh brass-filter decoction frothed with farm-fresh boiled milk in traditional davara tumbler.', 85, '{"dineIn":85,"takeaway":85,"swiggy":105,"zomato":105}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=600&q=80', 'Bar & Beverages', '[{"id":"v-cup","name":"Single Tumbler","priceDelta":0},{"id":"v-flask","name":"Mini Flask (3 Cups)","priceDelta":150}]'::jsonb, '[]'::jsonb, true, true, 4, NULL),
-  ('mf-3', 'bo-3', 'cat-starters', 'Crispy Medu Vada & Sambar Trio', 'Golden urad dal lentil doughnuts served with piping hot tiffin sambar and 3 chutneys.', 120, '{"dineIn":120,"takeaway":120,"swiggy":145,"zomato":145}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1630383249896-424e482df921?auto=format&fit=crop&w=600&q=80', 'Main Kitchen', '[{"id":"v-3","name":"3 Pieces","priceDelta":0}]'::jsonb, '[]'::jsonb, true, false, 6, NULL),
-  ('bs-1', 'bo-4', 'cat-biryani', 'Nizam Royal Mutton Dum Biryani', 'Slow-cooked tender goat cuts layered with saffron basmati, fried birista, and royal Hyderabadi spices.', 480, '{"dineIn":480,"takeaway":480,"swiggy":535,"zomato":535}'::jsonb, 'non-veg', 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=600&q=80', 'Main Kitchen', '[{"id":"v-single","name":"Single Handi","priceDelta":0},{"id":"v-bucket","name":"Family Bucket (Serves 4)","priceDelta":690}]'::jsonb, '[{"id":"a-salan","name":"Extra Mirchi Ka Salan","price":45}]'::jsonb, true, true, 14, NULL),
-  ('bs-2', 'bo-4', 'cat-starters', 'Hyderabadi Chicken 65 Starter', 'Crisp curry-leaf tossed spicy chicken bites tempered with green chillies and garlic.', 330, '{"dineIn":330,"takeaway":330,"swiggy":375,"zomato":375}'::jsonb, 'non-veg', 'https://images.unsplash.com/photo-1610057099443-fde8c4d50f91?auto=format&fit=crop&w=600&q=80', 'Main Kitchen', '[{"id":"v-reg","name":"Regular Bowl","priceDelta":0}]'::jsonb, '[]'::jsonb, true, true, 10, NULL),
-  ('bs-3', 'bo-4', 'cat-desserts', 'Shahi Double Ka Meetha', 'Saffron milk-soaked fried brioche topped with thickened rabri and roasted pistachios.', 195, '{"dineIn":195,"takeaway":195,"swiggy":225,"zomato":225}'::jsonb, 'veg', 'https://images.unsplash.com/photo-1565958011703-44f9829ba187?auto=format&fit=crop&w=600&q=80', 'Desserts', '[{"id":"v-1","name":"1 Bowl","priceDelta":0}]'::jsonb, '[]'::jsonb, true, false, 5, NULL)
-ON CONFLICT (id) DO NOTHING;
-
--- Dining Tables
-INSERT INTO public.dining_tables (id, outlet_id, table_number, section, seats, status, active_order_id, waiter_name, waiter_call_pending)
-VALUES
-  ('t-1', 'bo-1', 'T-01', 'Main Hall', 4, 'occupied', 'ord-101', 'Rohan K.', false),
-  ('t-2', 'bo-1', 'T-02', 'Main Hall', 2, 'free', NULL, NULL, false),
-  ('t-3', 'bo-1', 'T-03', 'Main Hall', 4, 'kot_sent', 'ord-102', 'Meera S.', false),
-  ('t-4', 'bo-1', 'T-04', 'Main Hall', 6, 'free', NULL, NULL, false),
-  ('t-5', 'bo-1', 'T-05', 'AC Lounge', 4, 'bill_requested', 'ord-103', 'Rohan K.', false),
-  ('t-6', 'bo-1', 'T-06', 'AC Lounge', 2, 'free', NULL, NULL, false),
-  ('t-7', 'bo-1', 'T-07', 'AC Lounge', 6, 'free', NULL, NULL, false),
-  ('t-8', 'bo-1', 'T-08', 'Rooftop Patio', 4, 'free', NULL, NULL, false),
-  ('t-9', 'bo-1', 'T-09', 'Rooftop Patio', 4, 'free', NULL, NULL, false),
-  ('t-10', 'bo-1', 'T-10', 'Rooftop Patio', 8, 'free', NULL, NULL, false)
-ON CONFLICT (id) DO NOTHING;
-
--- Initial Orders
-INSERT INTO public.orders (id, outlet_id, outlet_slug, order_number, token_number, order_type, channel, table_id, table_number, customer_name, customer_phone, delivery_address, subtotal, discount_amount, discount_label, cgst, sgst, packaging_charge, total, payment_mode, payment_status, status, kot_status, rider_otp, rider_checked_in)
-VALUES
-  ('ord-101', 'bo-1', 'spice-route', 'DP-2026-101', 101, 'dine-in', 'Captain', 't-1', 'T-01', 'Ananya Sharma', '9845011223', NULL, 1015, 0, NULL, 25.38, 25.38, 0, 1066, 'Unpaid', 'pending', 'preparing', 'preparing', NULL, false),
-  ('ord-102', 'bo-1', 'spice-route', 'DP-2026-102', 102, 'dine-in', 'QR', 't-3', 'T-03', 'Karthik Nair', '9900188776', NULL, 1150, 0, NULL, 28.75, 28.75, 0, 1208, 'Unpaid', 'pending', 'new', 'pending', NULL, false),
-  ('ord-103', 'bo-1', 'spice-route', 'DP-2026-103', 103, 'dine-in', 'POS', 't-5', 'T-05', 'Vikram Deshmukh', '9741233445', NULL, 830, 83, 'WELCOME10 (10%)', 18.68, 18.68, 0, 784, 'Unpaid', 'pending', 'ready', 'ready', NULL, false),
-  ('ord-104', 'bo-1', 'spice-route', 'SWG-88412', 104, 'delivery', 'Swiggy', NULL, NULL, 'Priya Menon', '9886055432', '4th Block, Koramangala, Bengaluru', 700, 0, NULL, 17.5, 17.5, 30, 765, 'UPI', 'paid', 'ready', 'ready', '4829', false),
-  ('ord-105', 'bo-1', 'spice-route', 'ZMT-55219', 105, 'delivery', 'Zomato', NULL, NULL, 'Arjun Rao', '9611244556', '12th Main, Indiranagar, Bengaluru', 630, 0, NULL, 15.75, 15.75, 25, 687, 'Card', 'paid', 'preparing', 'preparing', '7315', false),
-  ('ord-106', 'bo-1', 'spice-route', 'KSK-106', 106, 'takeaway', 'Kiosk', NULL, NULL, 'Walk-in Guest', NULL, NULL, 480, 0, NULL, 12, 12, 15, 519, 'UPI', 'paid', 'ready', 'ready', NULL, false)
-ON CONFLICT (id) DO NOTHING;
-
--- Initial Order Items
-INSERT INTO public.order_items (id, order_id, menu_item_id, name, price, quantity, veg_type, station, notes, prepared)
-VALUES
-  ('oi-1', 'ord-101', 'item-1', 'Smoked Paneer Tikka', 320, 1, 'veg', 'Tandoor', 'Less spicy', false),
-  ('oi-2', 'ord-101', 'item-4', 'Old Delhi Butter Chicken', 440, 1, 'non-veg', 'Main Kitchen', NULL, false),
-  ('oi-3', 'ord-101', 'item-8', 'Burnt Garlic Butter Naan', 85, 3, 'veg', 'Tandoor', NULL, false),
-  ('oi-4', 'ord-102', 'item-6', 'Hyderabadi Dum Chicken Biryani', 390, 2, 'non-veg', 'Main Kitchen', NULL, false),
-  ('oi-5', 'ord-102', 'item-11', 'Artisanal Cold Brew Tonic', 185, 2, 'veg', 'Bar & Beverages', NULL, false),
-  ('oi-6', 'ord-103', 'item-5', 'Dal Bukhara 24-Hour', 340, 1, 'veg', 'Main Kitchen', NULL, true),
-  ('oi-7', 'ord-103', 'item-13', 'Warm Gulab Jamun Cheesecake', 245, 2, 'egg', 'Desserts', NULL, true),
-  ('oi-8', 'ord-104', 'item-9', 'Peri-Peri Paneer Kathi Roll', 255, 2, 'veg', 'Main Kitchen', NULL, true),
-  ('oi-9', 'ord-104', 'item-12', 'Kesar Mango Lassi', 190, 1, 'veg', 'Bar & Beverages', NULL, true),
-  ('oi-10', 'ord-105', 'item-10', 'Double Smash Chicken Burger', 315, 2, 'non-veg', 'Main Kitchen', NULL, false),
-  ('oi-11', 'ord-106', 'item-3', 'Crispy Lotus Stem Honey Chilli', 295, 1, 'veg', 'Main Kitchen', NULL, true),
-  ('oi-12', 'ord-106', 'item-11', 'Artisanal Cold Brew Tonic', 185, 1, 'veg', 'Bar & Beverages', NULL, true)
-ON CONFLICT (id) DO NOTHING;
-
--- Inventory Items
-INSERT INTO public.inventory_items (id, outlet_id, name, category, unit, current_stock, min_threshold, cost_per_unit, vendor_name, last_updated)
-VALUES
-  ('inv-1', 'bo-1', 'Malai Paneer (Fresh)', 'Dairy', 'kg', 3.5, 5, 380, 'Nandini Dairy Farms', 'Today, 09:30 AM'),
-  ('inv-2', 'bo-1', 'Chicken Boneless Tikka Cut', 'Poultry', 'kg', 14.0, 8, 310, 'Suguna Fresh Meats', 'Today, 08:15 AM'),
-  ('inv-3', 'bo-1', 'Aged Basmati Rice (1121)', 'Grains', 'kg', 42.0, 15, 135, 'Metro Cash & Carry', 'Yesterday'),
-  ('inv-4', 'bo-1', 'Amul Cultured Butter', 'Dairy', 'kg', 2.0, 4, 560, 'Amul Distributors BLR', 'Today, 10:00 AM'),
-  ('inv-5', 'bo-1', 'Kashmiri Red Chilli Powder', 'Spices', 'kg', 4.8, 2, 640, 'Everest Wholesale', '2 days ago'),
-  ('inv-6', 'bo-1', 'Chikmagalur Roast Coffee Beans', 'Beverages', 'kg', 1.4, 3, 920, 'Third Wave Roasters', 'Today, 11:20 AM')
-ON CONFLICT (id) DO NOTHING;
-
--- Wastage Logs
-INSERT INTO public.wastage_logs (id, outlet_id, item_name, quantity, unit, reason, cost_impact, date_label)
-VALUES
-  ('wst-1', 'bo-1', 'Malai Paneer (Fresh)', 0.6, 'kg', 'Expired batch', 228, 'Today, 11:00 AM'),
-  ('wst-2', 'bo-1', 'Brioche Burger Buns', 4, 'pcs', 'Damaged during transit', 140, 'Yesterday, 06:45 PM')
-ON CONFLICT (id) DO NOTHING;
-
--- Staff Members
-INSERT INTO public.staff_members (id, name, role, outlet, phone, active, permissions)
-VALUES
-  ('st-1', 'Siddharth Verma', 'Owner', 'All Outlets', '+91 98450 22110', true, ARRAY['Full Access', 'Reports', 'Menu', 'Billing', 'Inventory']),
-  ('st-2', 'Kavita Krishnan', 'Store Manager', 'Koramangala', '+91 98451 33221', true, ARRAY['Menu', 'Reports', 'Discounts', 'Day Close', 'Inventory']),
-  ('st-3', 'Deepak Yadav', 'Cashier', 'Koramangala', '+91 97402 44332', true, ARRAY['POS Billing', 'KOT', 'Reprint Bill']),
-  ('st-4', 'Rohan Kulkarni', 'Captain', 'Koramangala', '+91 99012 55443', true, ARRAY['Captain App', 'Table Orders', 'Bill Request']),
-  ('st-5', 'Chef Harpreet Singh', 'Head Chef', 'Koramangala', '+91 96321 66554', true, ARRAY['KDS', 'Mark Ready', 'Inventory Wastage'])
-ON CONFLICT (id) DO NOTHING;
-
--- Customers
-INSERT INTO public.customers (id, outlet_id, outlet_slug, source, name, phone, email, visits, total_spent, loyalty_points, tier, last_visit)
-VALUES
-  ('cus-1', 'bo-1', 'spice-route', 'POS', 'Ananya Sharma', '+91 98450 11223', 'ananya.s@gmail.com', 18, 24850, 1240, 'Platinum', 'Today'),
-  ('cus-2', 'bo-1', 'spice-route', 'POS', 'Karthik Nair', '+91 99001 88776', 'karthik.nair@outlook.com', 11, 14200, 710, 'Gold', 'Today'),
-  ('cus-3', 'bo-1', 'spice-route', 'POS', 'Priya Menon', '+91 98860 55432', 'priyamenon@gmail.com', 7, 8450, 420, 'Silver', '2 days ago'),
-  ('cus-4', 'bo-1', 'spice-route', 'POS', 'Vikram Deshmukh', '+91 97412 33445', 'vikram.d@company.in', 14, 19600, 980, 'Gold', 'Today')
-ON CONFLICT (id) DO NOTHING;
-
--- Coupons
-INSERT INTO public.coupons (id, outlet_id, code, description, discount_type, value, min_order, active, usage_count)
-VALUES
-  ('cp-1', 'bo-1', 'WELCOME10', '10% off on orders above ₹500', 'percent', 10, 500, true, 148),
-  ('cp-2', 'bo-1', 'FLAT150', 'Flat ₹150 off on orders above ₹1000', 'flat', 150, 1000, true, 84),
-  ('cp-3', 'bo-1', 'DIRECT20', '20% off on direct Online Storefront orders', 'percent', 20, 600, true, 62)
-ON CONFLICT (id) DO NOTHING;
-
--- Demo Leads
-INSERT INTO public.demo_leads (id, name, restaurant_name, phone, email, city, outlet_count, outlet_type, status, created_label)
-VALUES
-  ('ld-1', 'Rajeshwar Rao', 'Deccan Darbar', '+91 98480 77665', 'rajesh@deccandarbar.in', 'Hyderabad', '4-10 Outlets', 'Fine Dine', 'Demo Scheduled', 'Today, 02:15 PM'),
-  ('ld-2', 'Neha Malhotra', 'Crust & Crumb Artisanal', '+91 98111 44552', 'neha@crustandcrumb.co', 'Delhi NCR', '2-3 Outlets', 'Cafe & Bakery', 'New', 'Today, 11:40 AM'),
-  ('ld-3', 'Senthil Kumar', 'Kovai Tiffin Express', '+91 94430 99881', 'senthil@kovaitiffin.in', 'Chennai', '1 Outlet', 'QSR & Fast Food', 'Onboarding', 'Yesterday')
-ON CONFLICT (id) DO NOTHING;
-
--- Support Tickets
-INSERT INTO public.support_tickets (id, outlet_name, subject, category, priority, status, created_label, messages)
-VALUES
-  ('TKT-4091', 'Spice Route — Koramangala', 'Tandoor station thermal printer paper-cut delay', 'Printer & Hardware', 'High', 'In Progress', 'Today, 12:30 PM', '[{"sender":"Kavita Krishnan (Outlet)","text":"Epson TM-T82 printer at Tandoor station takes 4 seconds before cutting KOT slip.","time":"12:30 PM"},{"sender":"DinePulse Support","text":"We''ve pushed an ESC/POS buffer flush config to your outlet. Please test a sample KOT.","time":"12:48 PM"}]'::jsonb),
-  ('TKT-4088', 'Chai & Toast Co. — Bandra', 'Enable Zomato menu auto-sync for seasonal items', 'Swiggy/Zomato Sync', 'Medium', 'Open', 'Yesterday, 05:10 PM', '[{"sender":"Bandra Store Admin","text":"Need our winter hot chocolate items pushed to Zomato with +12% channel markup.","time":"Yesterday, 05:10 PM"}]'::jsonb),
-  ('TKT-4075', 'Madras Filter House — Adyar', 'Add 5% GST invoice footer with FSSAI number', 'Billing & POS', 'Low', 'Resolved', '08 Dec 2026', '[{"sender":"Senthil (Outlet)","text":"Please update FSSAI license number on 80mm thermal bill footer.","time":"08 Dec, 10:15 AM"},{"sender":"DinePulse Support","text":"Updated FSSAI & GSTIN footer across all POS terminals.","time":"08 Dec, 11:02 AM"}]'::jsonb)
-ON CONFLICT (id) DO NOTHING;
-
--- Audit Logs
-INSERT INTO public.audit_logs (id, actor, action, target, timestamp_label)
-VALUES
-  ('al-1', 'Super Admin (Dev)', 'Activated Add-on: Self-Order Kiosk', 'Chai & Toast Co. — Bandra', 'Today, 03:45 PM'),
-  ('al-2', 'Billing Engine', 'Auto-Suspended Outlet (Invoice Overdue)', 'Biryani Syndicate — Jubilee Hills', 'Today, 09:00 AM'),
-  ('al-3', 'Sales Team', 'Scheduled Product Demo', 'Deccan Darbar (Hyderabad)', 'Yesterday, 04:20 PM')
-ON CONFLICT (id) DO NOTHING;
-
--- Owner Alerts
-INSERT INTO public.owner_alerts (id, alert_type, title, detail, time_label, severity)
-VALUES
-  ('oa-1', 'low_stock', 'Low Stock: Malai Paneer', '3.5 kg left (Min threshold: 5 kg) at Koramangala', '12 mins ago', 'critical'),
-  ('oa-2', 'low_stock', 'Low Stock: Cold Brew Beans', '1.4 kg remaining (Min threshold: 3 kg)', '38 mins ago', 'warning'),
-  ('oa-3', 'high_discount', 'High Discount Applied (15%)', 'Bill #DP-2026-094 discounted ₹420 by Store Manager', '1 hr ago', 'warning'),
-  ('oa-4', 'cancelled_bill', 'Cancelled KOT #089', '1x Crispy Lotus Stem voided (Customer changed order)', '2 hrs ago', 'info')
-ON CONFLICT (id) DO NOTHING;
-
--- Storefront Customer Accounts
-INSERT INTO public.storefront_accounts (id, name, phone, email, password, address, outlet_slug, created_label)
-VALUES
-  ('sf-1', 'Ananya Sharma', '+91 98450 11223', 'ananya.s@gmail.com', 'demo123', '42, 80 Feet Road, Koramangala 4th Block, Bengaluru', 'spice-route', 'Seed Account'),
-  ('sf-2', 'Karthik Nair', '+91 99001 88776', 'karthik.nair@outlook.com', 'demo123', '18, 12th Main Road, Indiranagar, Bengaluru', 'spice-route', 'Seed Account')
-ON CONFLICT (id) DO NOTHING;
-
--- Table Reservations
-INSERT INTO public.table_reservations (id, outlet_id, outlet_slug, guest_name, guest_phone, guest_email, party_size, reservation_date, time_slot, seating_preference, special_requests, status, created_label)
-VALUES
-  ('res-1', 'bo-1', 'spice-route', 'Meera Krishnan', '+91 98450 66778', 'meera.k@gmail.com', 4, 'Today', '8:00 PM', 'Rooftop Patio', 'Anniversary dinner — window table if available', 'confirmed', '25 mins ago'),
-  ('res-2', 'bo-1', 'spice-route', 'Siddharth Menon', '+91 99002 44551', NULL, 6, 'Today', '8:30 PM', 'AC Lounge', 'High chair needed for toddler', 'pending', '8 mins ago')
-ON CONFLICT (id) DO NOTHING;
+-- A bill may only change through a priced server request or a merge of two unpaid tables.
+CREATE OR REPLACE FUNCTION public.change_bill(restaurant text, destination text, expected numeric, lines jsonb, source_ticket text)
+RETURNS public.orders LANGUAGE plpgsql SET search_path='' AS $$
+DECLARE dest public.orders; src public.orders; rate numeric; tax numeric;
+BEGIN
+ SELECT gst_rate INTO STRICT rate FROM public.brand_outlets WHERE id=restaurant AND
+   ((status='trial' AND trial_ends_at>now()) OR (status='active' AND subscription_ends_at>now())) FOR UPDATE;
+ SELECT * INTO STRICT dest FROM public.orders WHERE outlet_id=restaurant AND id=destination AND subtotal=expected
+   AND payment_status='pending' AND order_type='dine-in' AND status NOT IN ('completed','cancelled') FOR UPDATE;
+ IF source_ticket IS NOT NULL THEN
+   SELECT * INTO STRICT src FROM public.orders WHERE outlet_id=restaurant AND id=source_ticket AND id<>destination
+     AND payment_status='pending' AND order_type='dine-in' AND status NOT IN ('completed','cancelled') FOR UPDATE;
+   UPDATE public.order_items SET order_id=destination WHERE order_id=src.id;
+   dest.discount_amount:=dest.discount_amount+src.discount_amount;
+   UPDATE public.orders SET status='cancelled',kot_status='bumped',subtotal=0,total=0,discount_amount=0,cgst=0,sgst=0 WHERE id=src.id;
+ ELSE
+   IF coalesce(jsonb_array_length(lines),0)=0 THEN RAISE EXCEPTION 'Empty ticket'; END IF;
+   INSERT INTO public.order_items(order_id,menu_item_id,name,price,quantity,veg_type,station,variant_name,addon_names,notes)
+     SELECT dest.id,i.menu_item_id,i.name,i.price,i.quantity,i.veg_type,i.station,i.variant_name,i.addon_names,i.notes
+     FROM jsonb_populate_recordset(NULL::public.order_items,lines) i;
+ END IF;
+ SELECT sum(price*quantity) INTO dest.subtotal FROM public.order_items WHERE order_id=destination;
+ tax:=round((dest.subtotal-dest.discount_amount)*rate/200,2);
+ UPDATE public.orders SET subtotal=dest.subtotal,discount_amount=dest.discount_amount,cgst=tax,sgst=tax,
+    total=round(dest.subtotal-dest.discount_amount+2*tax+dest.packaging_charge),status='preparing',kot_status='pending'
+    WHERE id=destination RETURNING * INTO dest;
+ UPDATE public.dining_tables SET status='kot_sent' WHERE id=dest.table_id AND outlet_id=restaurant AND active_order_id=destination;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Table unavailable'; END IF;
+ RETURN dest;
+END $$;
+REVOKE EXECUTE ON FUNCTION public.change_bill(text,text,numeric,jsonb,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.change_bill(text,text,numeric,jsonb,text) TO service_role;
+CREATE TABLE IF NOT EXISTS public.newsletter_requests(email text PRIMARY KEY, requested_at timestamptz NOT NULL DEFAULT now());
+ALTER TABLE public.newsletter_requests ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.newsletter_requests FROM PUBLIC,authenticated,anon;
+GRANT ALL ON public.newsletter_requests TO service_role;
+-- Lobby devices see the queue without guest details, billing amounts or dispatch codes.
+CREATE OR REPLACE FUNCTION public.display_queue()
+RETURNS TABLE(id text,token_number integer,channel text,table_number text,kot_status text,status text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT o.id,o.token_number,o.channel,o.table_number,o.kot_status,o.status
+ FROM public.orders o JOIN public.brand_outlets b ON o.outlet_id=b.id
+ WHERE public.session_verified() AND public.operator_role() IN ('Display','Store Manager','owner')
+   AND b.id=public.auth_user_outlet_id() AND (b.plan IN ('Growth Suite','Enterprise') OR 'Token Display'=ANY(b.addons))
+   AND o.status NOT IN ('cancelled','completed','served','out_for_delivery') AND o.kot_status<>'bumped'
+ ORDER BY o.created_at DESC LIMIT 200
+$$;
+REVOKE EXECUTE ON FUNCTION public.display_queue() FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.display_queue() TO authenticated;
+COMMIT;

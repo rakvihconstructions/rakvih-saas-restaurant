@@ -314,10 +314,10 @@ export default function OutletsPage() {
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                 </Link>
                 <Link
-                  href="/portal"
+                  href="/pricing"
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#ECF9E6] hover:bg-[#DCF2D1] text-[#1E873C] text-sm font-extrabold transition"
                 >
-                  Try Interactive Portal
+                  View Plans &amp; Pricing
                 </Link>
               </div>
             </div>

@@ -73,7 +73,7 @@ export function CinematicShowcaseSections() {
                 {[
                   "Real-time Today's Sales, Total Orders & Active Customer KPIs",
                   "Instant tableside Captain & QR orders synced straight to kitchen KOTs",
-                  "Bank-grade cloud backup with 99.95% uptime & role PIN security",
+                  "Cloud storage with role-based access and optional two-step sign-in",
                 ].map((pt) => (
                   <div
                     key={pt}
@@ -87,10 +87,10 @@ export function CinematicShowcaseSections() {
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Link
-                  href="/portal"
+                  href="/contact"
                   className="btn-shimmer group inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-gradient-to-r from-[#0F3823] via-[#1C5E3A] to-[#2E9240] text-white text-sm font-extrabold shadow-brand hover:-translate-y-0.5 transition"
                 >
-                  <span>Explore Live Dashboard</span>
+                  <span>Book a Free Demo</span>
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                 </Link>
                 <Link
@@ -228,7 +228,7 @@ export function CinematicShowcaseSections() {
             "80mm ESC/POS Thermal Print",
             "QR Table Ordering",
             "Station-Wise KDS",
-            "Swiggy & Zomato Auto-Accept",
+            "Direct Storefront Orders",
             "Multi-Outlet Live P&L",
           ]}
         />
@@ -416,10 +416,10 @@ export function CinematicShowcaseSections() {
                         </span>
                       </div>
                       <Link
-                        href="/pos"
+                        href="/contact"
                         className="btn-shimmer mt-1 w-full py-2.5 rounded-full bg-gradient-to-r from-[#0F3823] via-[#1C5E3A] to-[#2E9240] text-white text-xs font-extrabold text-center block shadow-brand hover:brightness-110 transition"
                       >
-                        Open Full POS Terminal →
+                        Request Free POS Trial →
                       </Link>
                     </div>
                   </div>
@@ -464,10 +464,10 @@ export function CinematicShowcaseSections() {
 
               <div className="flex flex-wrap items-center gap-3 pt-2">
                 <Link
-                  href="/pos"
+                  href="/contact"
                   className="btn-shimmer group inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-gradient-to-r from-[#0F3823] via-[#1C5E3A] to-[#2E9240] text-white text-sm font-extrabold shadow-brand hover:-translate-y-0.5 transition"
                 >
-                  <span>Try Live POS Billing</span>
+                  <span>Request Free Demo</span>
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                 </Link>
                 <Link

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <path
+    d="M100 18L171 59V141L146 155.5L124.5 143L149 128.8V71.2L100 43L51 71.2V154L29 141V59L100 18Z"
+    fill="#4E5B21"
+  />
+  <polygon
+    points="100,70 126,85 126,115 100,130 74,115 74,85"
+    fill="#FFCC00"
+  />
+  <polygon
+    points="74,142 122,169 100,182 74,167"
+    fill="#FFCC00"
+  />
+</svg>

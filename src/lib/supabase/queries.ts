@@ -1,0 +1,845 @@
+import { supabaseRest, isSupabaseConfigured } from "./client";
+import {
+  AuditLog,
+  BrandOutlet,
+  BrandTheme,
+  Coupon,
+  CustomerRecord,
+  DemoLead,
+  DiningTable,
+  InventoryItem,
+  MenuItem,
+  Order,
+  OrderItem,
+  OwnerAlert,
+  StaffMember,
+  StorefrontAccount,
+  SupportTicket,
+  TableReservation,
+  WastageLog,
+  WebsiteConfig,
+} from "@/types/pos";
+
+/**
+ * Complete Supabase Query Repository
+ * Every table, column, and operation matches `supabase/schema.sql` 1-to-1.
+ */
+
+// --- Row Mappers (DB snake_case -> App camelCase) ---
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function mapBrandOutlet(r: any): BrandOutlet {
+  return {
+    id: r.id,
+    brandName: r.brand_name,
+    outletName: r.outlet_name,
+    slug: r.slug,
+    workspaceKey: r.workspace_key || undefined,
+    customDomain: r.custom_domain || "",
+    ownerEmail: r.owner_email || undefined,
+    theme: (r.theme || "crimson") as BrandTheme,
+    tagline: r.tagline || undefined,
+    heroImage: r.hero_image || undefined,
+    websiteConfig:
+      r.website_config && Object.keys(r.website_config).length > 0
+        ? (r.website_config as WebsiteConfig)
+        : undefined,
+    city: r.city,
+    outletType: r.outlet_type,
+    plan: r.plan,
+    status: r.status,
+    renewalDate: r.renewal_date,
+    annualFee: Number(r.annual_fee),
+    paymentStatus: r.payment_status,
+    addons: Array.isArray(r.addons) ? r.addons : [],
+    onboardingSteps: Array.isArray(r.onboarding_steps) ? r.onboarding_steps : [],
+  };
+}
+
+function mapMenuItem(r: any): MenuItem {
+  return {
+    id: r.id,
+    outletId: r.outlet_id,
+    sku: r.sku || undefined,
+    barcode: r.barcode || undefined,
+    name: r.name,
+    categoryId: r.category_id,
+    description: r.description || "",
+    price: Number(r.price),
+    channelPrices: r.channel_prices || {
+      dineIn: Number(r.price),
+      takeaway: Number(r.price),
+      swiggy: Math.round(Number(r.price) * 1.12),
+      zomato: Math.round(Number(r.price) * 1.12),
+    },
+    vegType: r.veg_type,
+    image: r.image || "",
+    station: r.station,
+    variants: Array.isArray(r.variants) ? r.variants : [],
+    addons: Array.isArray(r.addons) ? r.addons : [],
+    available: Boolean(r.available),
+    bestseller: Boolean(r.bestseller),
+    prepTimeMins: Number(r.prep_time_mins ?? 12),
+    recipeSummary: r.recipe_summary || undefined,
+  };
+}
+
+function mapTable(r: any): DiningTable {
+  return {
+    id: r.id,
+    number: r.table_number,
+    section: r.section,
+    seats: Number(r.seats),
+    status: r.status,
+    activeOrderId: r.active_order_id || undefined,
+    waiterName: r.waiter_name || undefined,
+    waiterCallPending: Boolean(r.waiter_call_pending),
+  };
+}
+
+function mapOrderItem(r: any): OrderItem {
+  return {
+    id: r.id,
+    menuItemId: r.menu_item_id || "",
+    name: r.name,
+    price: Number(r.price),
+    quantity: Number(r.quantity),
+    vegType: r.veg_type,
+    station: r.station,
+    variantName: r.variant_name || undefined,
+    addonNames: Array.isArray(r.addon_names) ? r.addon_names : undefined,
+    notes: r.notes || undefined,
+    prepared: Boolean(r.prepared),
+  };
+}
+
+function mapOrder(r: any): Order {
+  return {
+    id: r.id,
+    orderNumber: r.order_number,
+    tokenNumber: Number(r.token_number),
+    type: r.order_type,
+    channel: r.channel,
+    outletId: r.outlet_id,
+    outletSlug: r.outlet_slug || undefined,
+    tableId: r.table_id || undefined,
+    tableNumber: r.table_number || undefined,
+    customerName: r.customer_name || "Walk-in Guest",
+    customerPhone: r.customer_phone || undefined,
+    customerEmail: r.customer_email || undefined,
+    deliveryAddress: r.delivery_address || undefined,
+    items: Array.isArray(r.order_items) ? r.order_items.map(mapOrderItem) : [],
+    subtotal: Number(r.subtotal),
+    discountAmount: Number(r.discount_amount),
+    discountLabel: r.discount_label || undefined,
+    cgst: Number(r.cgst),
+    sgst: Number(r.sgst),
+    packagingCharge: Number(r.packaging_charge),
+    total: Number(r.total),
+    paymentMode: r.payment_mode,
+    paymentStatus: r.payment_status,
+    status: r.status,
+    kotStatus: r.kot_status,
+    riderOtp: r.rider_otp || undefined,
+    riderCheckedIn: Boolean(r.rider_checked_in),
+    createdAt: Number(r.created_at_ms || Date.now()),
+    offlineQueued: Boolean(r.offline_queued),
+  };
+}
+
+function mapInventory(r: any): InventoryItem {
+  return {
+    id: r.id,
+    name: r.name,
+    category: r.category,
+    unit: r.unit,
+    currentStock: Number(r.current_stock),
+    minThreshold: Number(r.min_threshold),
+    costPerUnit: Number(r.cost_per_unit),
+    vendorName: r.vendor_name || "",
+    lastUpdated: r.last_updated || "Just now",
+  };
+}
+
+function mapWastage(r: any): WastageLog {
+  return {
+    id: r.id,
+    itemName: r.item_name,
+    quantity: Number(r.quantity),
+    unit: r.unit,
+    reason: r.reason,
+    costImpact: Number(r.cost_impact),
+    date: r.date_label || "Just now",
+  };
+}
+
+function mapStaff(r: any): StaffMember {
+  return {
+    id: r.id,
+    name: r.name,
+    role: r.role,
+    outlet: r.outlet,
+    phone: r.phone || "",
+    active: Boolean(r.active),
+    permissions: Array.isArray(r.permissions) ? r.permissions : [],
+  };
+}
+
+function mapCustomer(r: any): CustomerRecord {
+  return {
+    id: r.id,
+    outletId: r.outlet_id,
+    outletSlug: r.outlet_slug || undefined,
+    source: r.source || "POS",
+    name: r.name,
+    phone: r.phone,
+    email: r.email || "",
+    visits: Number(r.visits),
+    totalSpent: Number(r.total_spent),
+    loyaltyPoints: Number(r.loyalty_points),
+    tier: r.tier,
+    lastVisit: r.last_visit || "Just now",
+  };
+}
+
+function mapCoupon(r: any): Coupon {
+  return {
+    id: r.id,
+    code: r.code,
+    description: r.description || "",
+    type: r.discount_type,
+    value: Number(r.value),
+    minOrder: Number(r.min_order),
+    active: Boolean(r.active),
+    usageCount: Number(r.usage_count),
+  };
+}
+
+function mapDemoLead(r: any): DemoLead {
+  return {
+    id: r.id,
+    name: r.name,
+    restaurantName: r.restaurant_name,
+    phone: r.phone,
+    email: r.email || "",
+    city: r.city || "",
+    outletCount: r.outlet_count || "1 Outlet",
+    outletType: r.outlet_type || "Fine Dine",
+    status: r.status,
+    createdAt: r.created_label || "Just now",
+  };
+}
+
+function mapTicket(r: any): SupportTicket {
+  return {
+    id: r.id,
+    outletName: r.outlet_name,
+    subject: r.subject,
+    category: r.category,
+    priority: r.priority,
+    status: r.status,
+    createdAt: r.created_label || "Just now",
+    messages: Array.isArray(r.messages) ? r.messages : [],
+  };
+}
+
+function mapAuditLog(r: any): AuditLog {
+  return {
+    id: r.id,
+    actor: r.actor,
+    action: r.action,
+    target: r.target,
+    timestamp: r.timestamp_label || "Just now",
+  };
+}
+
+function mapOwnerAlert(r: any): OwnerAlert {
+  return {
+    id: r.id,
+    type: r.alert_type,
+    title: r.title,
+    detail: r.detail,
+    time: r.time_label || "Just now",
+    severity: r.severity,
+  };
+}
+
+function mapStorefrontAccount(r: any): StorefrontAccount {
+  return {
+    id: r.id,
+    name: r.name,
+    phone: r.phone,
+    email: r.email || "",
+    password: r.password,
+    address: r.address || "",
+    outletSlug: r.outlet_slug || undefined,
+    createdAt: r.created_label || "Just now",
+  };
+}
+
+function mapReservation(r: any): TableReservation {
+  return {
+    id: r.id,
+    outletId: r.outlet_id,
+    outletSlug: r.outlet_slug,
+    guestName: r.guest_name,
+    guestPhone: r.guest_phone,
+    guestEmail: r.guest_email || undefined,
+    partySize: Number(r.party_size),
+    date: r.reservation_date,
+    timeSlot: r.time_slot,
+    seatingPreference: r.seating_preference,
+    specialRequests: r.special_requests || undefined,
+    status: r.status,
+    createdAt: r.created_label || "Just now",
+  };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export const supabaseQueries = {
+  isEnabled: isSupabaseConfigured,
+
+  // --- FULL HYDRATION ON BOOT ---
+  async fetchAllState() {
+    const [
+      brandOutletsRaw,
+      menuItemsRaw,
+      tablesRaw,
+      ordersRaw,
+      inventoryRaw,
+      wastageRaw,
+      staffRaw,
+      customersRaw,
+      couponsRaw,
+      demoLeadsRaw,
+      ticketsRaw,
+      auditLogsRaw,
+      ownerAlertsRaw,
+      storefrontAccountsRaw,
+      reservationsRaw,
+    ] = await Promise.all([
+      supabaseRest<unknown[]>("brand_outlets", { query: "order=created_at.asc" }),
+      supabaseRest<unknown[]>("menu_items", { query: "order=created_at.desc" }),
+      supabaseRest<unknown[]>("dining_tables", { query: "order=table_number.asc" }),
+      supabaseRest<unknown[]>("orders", {
+        query: "select=*,order_items(*)&order=created_at_ms.desc&limit=200",
+      }),
+      supabaseRest<unknown[]>("inventory_items", { query: "order=name.asc" }),
+      supabaseRest<unknown[]>("wastage_logs", { query: "order=created_at.desc" }),
+      supabaseRest<unknown[]>("staff_members", { query: "order=created_at.asc" }),
+      supabaseRest<unknown[]>("customers", { query: "order=total_spent.desc" }),
+      supabaseRest<unknown[]>("coupons", { query: "order=created_at.asc" }),
+      supabaseRest<unknown[]>("demo_leads", { query: "order=created_at.desc" }),
+      supabaseRest<unknown[]>("support_tickets", { query: "order=created_at.desc" }),
+      supabaseRest<unknown[]>("audit_logs", { query: "order=created_at.desc&limit=50" }),
+      supabaseRest<unknown[]>("owner_alerts", { query: "order=created_at.desc&limit=30" }),
+      supabaseRest<unknown[]>("storefront_accounts", { query: "order=created_at.desc" }),
+      supabaseRest<unknown[]>("table_reservations", { query: "order=created_at.desc" }),
+    ]);
+
+    return {
+      brandOutlets: brandOutletsRaw?.map(mapBrandOutlet),
+      menuItems: menuItemsRaw?.map(mapMenuItem),
+      tables: tablesRaw?.map(mapTable),
+      orders: ordersRaw?.map(mapOrder),
+      inventory: inventoryRaw?.map(mapInventory),
+      wastage: wastageRaw?.map(mapWastage),
+      staff: staffRaw?.map(mapStaff),
+      customers: customersRaw?.map(mapCustomer),
+      coupons: couponsRaw?.map(mapCoupon),
+      demoLeads: demoLeadsRaw?.map(mapDemoLead),
+      tickets: ticketsRaw?.map(mapTicket),
+      auditLogs: auditLogsRaw?.map(mapAuditLog),
+      ownerAlerts: ownerAlertsRaw?.map(mapOwnerAlert),
+      storefrontAccounts: storefrontAccountsRaw?.map(mapStorefrontAccount),
+      reservations: reservationsRaw?.map(mapReservation),
+    };
+  },
+
+  // --- BRAND OUTLETS ---
+  async insertBrandOutlet(outlet: BrandOutlet) {
+    return supabaseRest("brand_outlets", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: outlet.id,
+        brand_name: outlet.brandName,
+        outlet_name: outlet.outletName,
+        slug: outlet.slug,
+        workspace_key: outlet.workspaceKey || null,
+        custom_domain: outlet.customDomain || "",
+        owner_email: outlet.ownerEmail || null,
+        theme: outlet.theme || "crimson",
+        tagline: outlet.tagline || null,
+        hero_image: outlet.heroImage || null,
+        website_config: outlet.websiteConfig || {},
+        city: outlet.city,
+        outlet_type: outlet.outletType,
+        plan: outlet.plan,
+        status: outlet.status,
+        renewal_date: outlet.renewalDate,
+        annual_fee: outlet.annualFee,
+        payment_status: outlet.paymentStatus,
+        addons: outlet.addons,
+        onboarding_steps: outlet.onboardingSteps,
+      },
+    });
+  },
+
+  async updateBrandOutlet(
+    outletId: string,
+    patch: Record<string, unknown>
+  ) {
+    return supabaseRest("brand_outlets", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(outletId)}`,
+      body: patch,
+    });
+  },
+
+  // --- MENU ---
+  async insertMenuItem(item: MenuItem) {
+    return supabaseRest("menu_items", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: item.id,
+        outlet_id: item.outletId || "bo-1",
+        category_id: item.categoryId,
+        sku: item.sku || null,
+        barcode: item.barcode || null,
+        name: item.name,
+        description: item.description || "",
+        price: item.price,
+        channel_prices: item.channelPrices,
+        veg_type: item.vegType,
+        image: item.image || "",
+        station: item.station,
+        variants: item.variants,
+        addons: item.addons,
+        available: item.available,
+        bestseller: Boolean(item.bestseller),
+        prep_time_mins: item.prepTimeMins,
+        recipe_summary: item.recipeSummary || null,
+      },
+    });
+  },
+
+  async toggleMenuItemStock(itemId: string, available: boolean) {
+    return supabaseRest("menu_items", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(itemId)}`,
+      body: { available },
+    });
+  },
+
+  async updateMenuItemPrice(itemId: string, price: number, channelPrices: MenuItem["channelPrices"]) {
+    return supabaseRest("menu_items", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(itemId)}`,
+      body: { price, channel_prices: channelPrices },
+    });
+  },
+
+  // --- TABLES ---
+  async insertTable(table: DiningTable, outletId = "bo-1") {
+    return supabaseRest("dining_tables", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: table.id,
+        outlet_id: outletId,
+        table_number: table.number,
+        section: table.section,
+        seats: table.seats,
+        status: table.status,
+        active_order_id: table.activeOrderId || null,
+        waiter_name: table.waiterName || null,
+        waiter_call_pending: Boolean(table.waiterCallPending),
+      },
+    });
+  },
+
+  async updateTable(tableId: string, patch: Record<string, unknown>) {
+    return supabaseRest("dining_tables", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(tableId)}`,
+      body: patch,
+    });
+  },
+
+  // --- ORDERS & ORDER ITEMS ---
+  async insertOrder(order: Order) {
+    const orderRes = await supabaseRest("orders", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: order.id,
+        outlet_id: order.outletId,
+        outlet_slug: order.outletSlug || null,
+        order_number: order.orderNumber,
+        token_number: order.tokenNumber,
+        order_type: order.type,
+        channel: order.channel,
+        table_id: order.tableId || null,
+        table_number: order.tableNumber || null,
+        customer_name: order.customerName || "Walk-in Guest",
+        customer_phone: order.customerPhone || null,
+        customer_email: order.customerEmail || null,
+        delivery_address: order.deliveryAddress || null,
+        subtotal: order.subtotal,
+        discount_amount: order.discountAmount,
+        discount_label: order.discountLabel || null,
+        cgst: order.cgst,
+        sgst: order.sgst,
+        packaging_charge: order.packagingCharge,
+        total: order.total,
+        payment_mode: order.paymentMode,
+        payment_status: order.paymentStatus,
+        status: order.status,
+        kot_status: order.kotStatus,
+        rider_otp: order.riderOtp || null,
+        rider_checked_in: Boolean(order.riderCheckedIn),
+        offline_queued: Boolean(order.offlineQueued),
+        created_at_ms: order.createdAt,
+      },
+    });
+
+    if (order.items.length > 0) {
+      await supabaseRest("order_items", {
+        method: "POST",
+        preferMerge: true,
+        body: order.items.map((it) => ({
+          id: it.id,
+          order_id: order.id,
+          menu_item_id: it.menuItemId || null,
+          name: it.name,
+          price: it.price,
+          quantity: it.quantity,
+          veg_type: it.vegType,
+          station: it.station,
+          variant_name: it.variantName || null,
+          addon_names: it.addonNames || [],
+          notes: it.notes || null,
+          prepared: Boolean(it.prepared),
+        })),
+      });
+    }
+
+    return orderRes;
+  },
+
+  async appendOrderItems(
+    orderId: string,
+    newItems: OrderItem[],
+    totals: { subtotal: number; cgst: number; sgst: number; total: number }
+  ) {
+    if (newItems.length > 0) {
+      await supabaseRest("order_items", {
+        method: "POST",
+        preferMerge: true,
+        body: newItems.map((it) => ({
+          id: it.id,
+          order_id: orderId,
+          menu_item_id: it.menuItemId || null,
+          name: it.name,
+          price: it.price,
+          quantity: it.quantity,
+          veg_type: it.vegType,
+          station: it.station,
+          variant_name: it.variantName || null,
+          addon_names: it.addonNames || [],
+          notes: it.notes || null,
+          prepared: Boolean(it.prepared),
+        })),
+      });
+    }
+    return supabaseRest("orders", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(orderId)}`,
+      body: {
+        subtotal: totals.subtotal,
+        cgst: totals.cgst,
+        sgst: totals.sgst,
+        total: totals.total,
+        status: "preparing",
+        kot_status: "pending",
+      },
+    });
+  },
+
+  async updateOrder(orderId: string, patch: Record<string, unknown>) {
+    return supabaseRest("orders", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(orderId)}`,
+      body: patch,
+    });
+  },
+
+  async deleteOrder(orderId: string) {
+    return supabaseRest("orders", {
+      method: "DELETE",
+      query: `id=eq.${encodeURIComponent(orderId)}`,
+    });
+  },
+
+  async updateOrderItemPrepared(orderItemId: string, prepared: boolean) {
+    return supabaseRest("order_items", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(orderItemId)}`,
+      body: { prepared },
+    });
+  },
+
+  async markOrderItemsPreparedByOrder(orderId: string, prepared: boolean) {
+    return supabaseRest("order_items", {
+      method: "PATCH",
+      query: `order_id=eq.${encodeURIComponent(orderId)}`,
+      body: { prepared },
+    });
+  },
+
+  // --- CUSTOMERS ---
+  async upsertCustomer(customer: CustomerRecord) {
+    return supabaseRest("customers", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: customer.id,
+        outlet_id: customer.outletId || "bo-1",
+        outlet_slug: customer.outletSlug || "spice-route",
+        source: customer.source || "POS",
+        name: customer.name,
+        phone: customer.phone,
+        email: customer.email || "",
+        visits: customer.visits,
+        total_spent: customer.totalSpent,
+        loyalty_points: customer.loyaltyPoints,
+        tier: customer.tier,
+        last_visit: customer.lastVisit || "Just now",
+        updated_at: new Date().toISOString(),
+      },
+    });
+  },
+
+  // --- INVENTORY & WASTAGE ---
+  async updateInventoryStock(itemId: string, currentStock: number) {
+    return supabaseRest("inventory_items", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(itemId)}`,
+      body: {
+        current_stock: currentStock,
+        last_updated: "Just now",
+        updated_at: new Date().toISOString(),
+      },
+    });
+  },
+
+  async insertWastage(entry: WastageLog, outletId = "bo-1") {
+    return supabaseRest("wastage_logs", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: entry.id,
+        outlet_id: outletId,
+        item_name: entry.itemName,
+        quantity: entry.quantity,
+        unit: entry.unit,
+        reason: entry.reason,
+        cost_impact: entry.costImpact,
+        date_label: entry.date,
+      },
+    });
+  },
+
+  // --- COUPONS ---
+  async insertCoupon(coupon: Coupon, outletId = "bo-1") {
+    return supabaseRest("coupons", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: coupon.id,
+        outlet_id: outletId,
+        code: coupon.code,
+        description: coupon.description,
+        discount_type: coupon.type,
+        value: coupon.value,
+        min_order: coupon.minOrder,
+        active: coupon.active,
+        usage_count: coupon.usageCount,
+      },
+    });
+  },
+
+  async toggleCoupon(couponId: string, active: boolean) {
+    return supabaseRest("coupons", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(couponId)}`,
+      body: { active },
+    });
+  },
+
+  // --- STAFF ---
+  async insertStaff(member: StaffMember) {
+    return supabaseRest("staff_members", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: member.id,
+        name: member.name,
+        role: member.role,
+        outlet: member.outlet,
+        phone: member.phone,
+        active: member.active,
+        permissions: member.permissions,
+      },
+    });
+  },
+
+  async toggleStaff(staffId: string, active: boolean) {
+    return supabaseRest("staff_members", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(staffId)}`,
+      body: { active },
+    });
+  },
+
+  // --- DEMO LEADS ---
+  async createDemoLead(lead: DemoLead) {
+    return supabaseRest("demo_leads", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: lead.id,
+        name: lead.name,
+        restaurant_name: lead.restaurantName,
+        phone: lead.phone,
+        email: lead.email || "",
+        city: lead.city || "",
+        outlet_count: lead.outletCount,
+        outlet_type: lead.outletType,
+        status: lead.status,
+        created_label: lead.createdAt,
+      },
+    });
+  },
+
+  async updateLeadStatus(leadId: string, status: DemoLead["status"]) {
+    return supabaseRest("demo_leads", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(leadId)}`,
+      body: { status },
+    });
+  },
+
+  // --- SUPPORT TICKETS ---
+  async createSupportTicket(ticket: SupportTicket) {
+    return supabaseRest("support_tickets", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: ticket.id,
+        outlet_name: ticket.outletName,
+        subject: ticket.subject,
+        category: ticket.category,
+        priority: ticket.priority,
+        status: ticket.status,
+        messages: ticket.messages,
+        created_label: ticket.createdAt,
+      },
+    });
+  },
+
+  async updateTicket(ticketId: string, patch: Record<string, unknown>) {
+    return supabaseRest("support_tickets", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(ticketId)}`,
+      body: patch,
+    });
+  },
+
+  // --- AUDIT LOGS & OWNER ALERTS ---
+  async insertAuditLog(log: AuditLog) {
+    return supabaseRest("audit_logs", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: log.id,
+        actor: log.actor,
+        action: log.action,
+        target: log.target,
+        timestamp_label: log.timestamp,
+      },
+    });
+  },
+
+  async insertOwnerAlert(alert: OwnerAlert) {
+    return supabaseRest("owner_alerts", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: alert.id,
+        alert_type: alert.type,
+        title: alert.title,
+        detail: alert.detail,
+        time_label: alert.time,
+        severity: alert.severity,
+      },
+    });
+  },
+
+  // --- STOREFRONT ACCOUNTS & RESERVATIONS ---
+  async insertStorefrontAccount(account: StorefrontAccount) {
+    return supabaseRest("storefront_accounts", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: account.id,
+        name: account.name,
+        phone: account.phone,
+        email: account.email || "",
+        password: account.password,
+        address: account.address || "",
+        outlet_slug: account.outletSlug || "spice-route",
+        created_label: account.createdAt,
+      },
+    });
+  },
+
+  async updateStorefrontAddress(accountId: string, address: string) {
+    return supabaseRest("storefront_accounts", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(accountId)}`,
+      body: { address },
+    });
+  },
+
+  async insertReservation(res: TableReservation) {
+    return supabaseRest("table_reservations", {
+      method: "POST",
+      preferMerge: true,
+      body: {
+        id: res.id,
+        outlet_id: res.outletId,
+        outlet_slug: res.outletSlug,
+        guest_name: res.guestName,
+        guest_phone: res.guestPhone,
+        guest_email: res.guestEmail || null,
+        party_size: res.partySize,
+        reservation_date: res.date,
+        time_slot: res.timeSlot,
+        seating_preference: res.seatingPreference,
+        special_requests: res.specialRequests || null,
+        status: res.status,
+        created_label: res.createdAt,
+      },
+    });
+  },
+
+  async updateReservationStatus(reservationId: string, status: TableReservation["status"]) {
+    return supabaseRest("table_reservations", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(reservationId)}`,
+      body: { status },
+    });
+  },
+};

@@ -1,8 +1,8 @@
 export const terminals: Record<string, string[]> = {
-  Cashier: ["/pos"],
+  Cashier: ["/pos", "/pos/operations"],
   Captain: ["/captain"],
   "Head Chef": ["/kds"],
-  "Store Manager": ["/pos", "/captain", "/kds", "/token-display"],
+  "Store Manager": ["/pos", "/pos/operations", "/captain", "/kds", "/token-display"],
   Display: ["/token-display"],
   Kiosk: ["/kiosk"],
 };

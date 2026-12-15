@@ -26,6 +26,7 @@ export default function OwnerStaffPage() {
 
   // Optional Owner-Controlled Staff Portal Logins (POS / Captain / KDS / Manager)
   const [authUsers, setAuthUsers] = useState<StaffAuthUser[]>([]);
+  const [directoryId, setDirectoryId] = useState("");
   const [authForm, setAuthForm] = useState({
     fullName: "",
     staffRole: "Cashier",
@@ -80,7 +81,7 @@ export default function OwnerStaffPage() {
       const res = await fetch("/api/owner/staff-auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(authForm),
+        body: JSON.stringify({ ...authForm, directoryId }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -89,6 +90,7 @@ export default function OwnerStaffPage() {
         return;
       }
       setAuthMsg(`Invitation sent to ${authForm.email}. They can set their password from the email link.`);
+      setDirectoryId("");
       setAuthForm({ fullName: "", staffRole: "Cashier", email: "", phone: "" });
       loadStaffLogins();
     } catch {
@@ -99,11 +101,16 @@ export default function OwnerStaffPage() {
   };
 
   const handleToggleStaffLogin = async (id: string, currentActive: boolean) => {
-    await fetch("/api/owner/staff-auth", {
+    const response = await fetch("/api/owner/staff-auth", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, active: !currentActive }),
     });
+    if (!response.ok) {
+      setAuthErr("Could not change access. Try again.");
+      return;
+    }
+    window.dispatchEvent(new Event("rk-refresh"));
     loadStaffLogins();
   };
 
@@ -125,7 +132,8 @@ export default function OwnerStaffPage() {
               Optional Staff Login Accounts (POS / Captain / KDS / Manager)
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              Invite each team member by email. They choose their own password and can only open the terminals assigned to their role.
+              Invite each team member by email. They choose their own password and can only open the terminals
+              assigned to their role.
             </p>
           </div>
         </div>
@@ -143,7 +151,10 @@ export default function OwnerStaffPage() {
           </div>
         )}
 
-        <form onSubmit={handleCreateStaffLogin} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <form
+          onSubmit={handleCreateStaffLogin}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+        >
           <input
             required
             placeholder="Staff Full Name"
@@ -156,7 +167,9 @@ export default function OwnerStaffPage() {
             onChange={(e) => setAuthForm({ ...authForm, staffRole: e.target.value })}
             className="px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white"
           >
-            <option value="Cashier">Cashier (POS)</option><option>Kiosk</option><option>Display</option>
+            <option value="Cashier">Cashier (POS)</option>
+            <option>Kiosk</option>
+            <option>Display</option>
             <option value="Captain">Captain (Waiter)</option>
             <option value="Head Chef">Head Chef (KDS)</option>
             <option value="Store Manager">Store Manager</option>
@@ -256,7 +269,10 @@ export default function OwnerStaffPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {staff.map((s) => (
-            <div key={s.id} className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-soft space-y-3">
+            <div
+              key={s.id}
+              className="bg-white p-5 rounded-2xl border border-gray-200/80 shadow-soft space-y-3"
+            >
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-extrabold text-sm text-ink-950">{s.name}</p>
@@ -275,8 +291,23 @@ export default function OwnerStaffPage() {
                 </button>
               </div>
               <div className="flex flex-wrap gap-1.5 pt-2 border-t border-gray-100">
+                {!s.authUserId && !authUsers.some((u) => u.id === s.id) && s.role !== "Owner" && (
+                  <button
+                    className="text-xs font-bold text-green-800 underline"
+                    onClick={() => {
+                      setDirectoryId(s.id);
+                      setAuthForm({ fullName: s.name, staffRole: s.role, email: "", phone: s.phone || "" });
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                  >
+                    Invite login for this staff member
+                  </button>
+                )}
                 {s.permissions.map((perm) => (
-                  <span key={perm} className="px-2 py-0.5 rounded bg-gray-100 text-[10px] font-semibold text-gray-700">
+                  <span
+                    key={perm}
+                    className="px-2 py-0.5 rounded bg-gray-100 text-[10px] font-semibold text-gray-700"
+                  >
                     {perm}
                   </span>
                 ))}

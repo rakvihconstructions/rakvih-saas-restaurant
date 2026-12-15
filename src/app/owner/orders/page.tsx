@@ -339,7 +339,7 @@ export default function OwnerOrdersPage() {
                           Record UPI payment
                         </button>
                       )}
-                      {ord.status !== "completed" && (
+                      {ord.status !== "completed" && ord.paymentStatus!=="paid" && (
                         <button
                           type="button"
                           onClick={() => cancelOrder(ord.id, "Cancelled by Owner Admin")}

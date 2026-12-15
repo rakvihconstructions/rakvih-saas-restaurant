@@ -141,7 +141,7 @@
   font-weight: 800;
   font-size: clamp(13px, 1.12cqw, 19px);
 }
-.rk-links a {
+.rk-links a:not(.rk-secondary-link) {
   background: var(--action);
   color: #fff;
   gap: 1.4em;
@@ -149,12 +149,21 @@
   border-radius: 4em;
   transition: transform 0.25s;
 }
-.rk-links a:hover {
+.rk-links a:not(.rk-secondary-link):hover {
   transform: translateY(-4px);
 }
-.rk-links button {
+.rk-links button,
+.rk-links a.rk-secondary-link {
   border-bottom: 1px solid currentColor;
   padding: 0.4em 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 0;
+  gap: 0.4em;
+}
+.rk-links a.rk-secondary-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 6px;
 }
 .rk-cover figure {
   overflow: hidden;
@@ -242,11 +251,26 @@
   justify-content: center;
 }
 .royal-dine .rk-actions button:last-child,
-.royal-dine .rk-links a,
-.midnight-lounge .rk-links a {
+.royal-dine .rk-links a:not(.rk-secondary-link),
+.midnight-lounge .rk-links a:not(.rk-secondary-link) {
   border-radius: 1px;
   color: var(--paper);
   background: var(--action);
+}
+.rk-stage.rk-no-head.royal-dine .rk-intro {
+  padding: 7.5cqw 10cqw 7cqw;
+}
+.rk-stage.rk-no-head.royal-dine .rk-frame {
+  inset: 2.5cqw 2cqw 2cqw;
+}
+.rk-stage.rk-no-head.street-bistro .rk-cover {
+  border-top: none;
+}
+.rk-stage.rk-no-head.minimal-cafe .rk-cover {
+  padding: 4.5cqw 7cqw 5cqw;
+}
+.rk-stage.rk-no-head.midnight-lounge .rk-cover {
+  padding: 3.5cqw 5.6cqw 4.5cqw;
 }
 .royal-dine .rk-cover h1,
 .minimal-cafe .rk-cover h1,

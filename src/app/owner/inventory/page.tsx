@@ -1,5 +1,6 @@
 "use client";
 
+import {getSupabaseBrowserClient} from "@/lib/supabase/browser";
 import React, { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { usePos } from "@/context/PosContext";
@@ -7,7 +8,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { PlanGate } from "@/components/auth/PlanGate";
 
 export default function OwnerInventoryPage() {
-  const { inventory, wastage, adjustInventory, addWastage } = usePos();
+  const { inventory, wastage, adjustInventory, addWastage,currentBrandOutlet } = usePos();
   const [newWastage, setNewWastage] = useState({
     itemName: "Malai Paneer (Fresh)",
     quantity: "0.5",
@@ -16,6 +17,21 @@ export default function OwnerInventoryPage() {
     costImpact: "190",
   });
 
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState("");
+  async function saveIngredient(e:React.FormEvent<HTMLFormElement>){
+    e.preventDefault();if(saving||!currentBrandOutlet)return;
+    const form=e.currentTarget,data=new FormData(form);
+    const name=String(data.get("name")||"").trim(),unit=String(data.get("unit")||"").trim();
+    const current_stock=Number(data.get("stock")),cost_per_unit=Number(data.get("cost")),min_threshold=Number(data.get("minimum"));
+    if(!name||!unit||[current_stock,cost_per_unit,min_threshold].some(n=>!Number.isFinite(n)||n<0)){setError("Check ingredient details and enter non-negative amounts.");return}
+    setSaving(true);setError("");
+    try{
+     const {data:rows,error}=await getSupabaseBrowserClient().from("inventory_items").insert({outlet_id:currentBrandOutlet.id,name,unit,current_stock,cost_per_unit,min_threshold,category:String(data.get("category")||"Ingredients"),vendor_name:String(data.get("vendor")||"")}).select("id");
+     if(error||rows?.length!==1)throw Error(error?.message||"Ingredient was not saved");
+     form.reset();window.dispatchEvent(new Event("rk-refresh"));
+    }catch(e){setError(e instanceof Error?e.message:"Could not save ingredient")}finally{setSaving(false)}
+  }
   return (
     <PlanGate module="inventory">
     <div className="space-y-6">
@@ -24,6 +40,14 @@ export default function OwnerInventoryPage() {
         description="Track raw material stock, restock from vendors, and monitor kitchen wastage."
       />
 
+      <form onSubmit={saveIngredient} className="rounded-2xl border bg-white p-5 space-y-3">
+       <h2 className="font-bold">Add ingredient</h2>
+       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {[["name","Ingredient","text"],["unit","Unit, e.g. kg","text"],["category","Category","text"],["vendor","Supplier name","text"],["stock","Opening stock","number"],["minimum","Low-stock threshold","number"],["cost","Cost per unit","number"]].map(([name,label,type])=><label className="text-xs font-semibold" key={name}>{label}<input name={name} type={type} min={type==="number"?0:undefined} step={type==="number"?"0.001":undefined} required={name!=="vendor"&&name!=="category"} className="block w-full rounded-xl border p-2 mt-1"/></label>)}
+       </div>
+       <button disabled={saving} className="rounded-full bg-green-700 text-white px-5 py-2">{saving?"Saving…":"Add ingredient"}</button>
+       {error&&<p role="alert" className="text-red-700 text-sm">{error}</p>}
+      </form>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 bg-white rounded-2xl border border-gray-200/80 shadow-soft p-5 space-y-4">
           <h2 className="text-base font-extrabold text-ink-950">Raw Material Stock &amp; Vendors</h2>

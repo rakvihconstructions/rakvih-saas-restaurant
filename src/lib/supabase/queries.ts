@@ -183,7 +183,7 @@ function mapWastage(r: any): WastageLog {
 
 function mapStaff(r: any): StaffMember {
   return {
-    id: r.id,
+    id: r.id,authUserId:r.auth_user_id,
     outletId: r.outlet_id || "bo-1",
     name: r.name,
     role: r.role,
@@ -221,7 +221,7 @@ export function mapCoupon(r: any): Coupon {
     value: Number(r.value),
     minOrder: Number(r.min_order),
     active: Boolean(r.active),
-    usageCount: Number(r.usage_count),
+    usageCount: Number(r.usage_count),expiresAt:r.expires_at,maxUses:r.max_uses,perAccountLimit:r.per_account_limit,
   };
 }
 
@@ -290,7 +290,7 @@ export function mapStorefrontAccount(r: any): StorefrontAccount {
 }
 
 export function mapReservation(r: any): TableReservation {
-  return {
+  return {assignedTableId:r.assigned_table_id,
     id: r.id,
     outletId: r.outlet_id,
     outletSlug: r.outlet_slug,
@@ -630,7 +630,7 @@ export const supabaseQueries = {
         value: coupon.value,
         min_order: coupon.minOrder,
         active: coupon.active,
-        usage_count: coupon.usageCount,
+        usage_count: coupon.usageCount,expires_at:coupon.expiresAt||null,max_uses:coupon.maxUses||null,per_account_limit:coupon.perAccountLimit||null,
       },
     });
   },

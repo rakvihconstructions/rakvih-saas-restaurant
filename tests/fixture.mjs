@@ -43,6 +43,10 @@ export async function startTestApp(base) {
       return JSON.parse(s || "{}");
     };
     if (path === "/rest/v1/rpc/session_verified" || path === "/rest/v1/rpc/consume_limit") return send(true);
+    if (path === "/rest/v1/suppliers" && req.method === "POST") {
+      calls.supplier = await read();
+      return send([calls.supplier]);
+    }
     if (path === "/auth/v1/recover") {
       calls.recovery = await read();
       return send({});

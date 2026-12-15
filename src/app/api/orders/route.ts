@@ -13,9 +13,8 @@ import type { Order } from "@/types/pos";
 export async function POST(req: NextRequest) {
   const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
   if (!validPost(req)) return fail("Invalid request");
-  const x: Order & { appendTo?: string; mergeFrom?: string; expected?: number } = await req
-    .json()
-    .catch(() => null);
+  const x: Order & { appendTo?: string; mergeFrom?: string; expected?: number; localCompleted?: boolean } =
+    await req.json().catch(() => null);
   if (
     !x ||
     !Array.isArray(x.items) ||
@@ -37,6 +36,7 @@ export async function POST(req: NextRequest) {
     qr = x.channel === "QR",
     pos = x.channel === "POS",
     kiosk = x.channel === "Kiosk";
+  let localAllowed = false;
   if (!web && !qr) {
     if (!pos && !kiosk && x.channel !== "Captain") return fail("Unknown terminal");
     const {
@@ -55,6 +55,7 @@ export async function POST(req: NextRequest) {
       (p.role === "staff" && !staffCanOpen(p.staff_role, "/" + x.channel.toLowerCase()))
     )
       return fail("Access denied", 403);
+    localAllowed = p.role === "owner" && x.localCompleted === true;
   } else if (await limited(req, "checkout", 25, 60)) return fail("Try again shortly", 429);
   const { data: b } = await db.from("brand_outlets").select("*").eq("id", x.outletId).single();
   if (
@@ -70,7 +71,7 @@ export async function POST(req: NextRequest) {
   if (
     (web && !["delivery", "takeaway"].includes(x.type)) ||
     (qr && (!x.tableId || x.type !== "dine-in")) ||
-    ((pos || x.channel==="Captain")&&x.type==="dine-in"&&!x.tableId)||
+    ((pos || x.channel === "Captain") && x.type === "dine-in" && !x.tableId) ||
     (web && x.tableId)
   )
     return fail("Invalid channel");
@@ -171,6 +172,8 @@ export async function POST(req: NextRequest) {
   const account = web ? await shopSession(req, b.id) : null;
   const secret = token(),
     paid = pos && x.paymentStatus === "paid" && x.paymentMode !== "Unpaid";
+  if (pos && x.paymentStatus === "paid" && x.paymentMode === "Split")
+    return fail("Save an unpaid bill and record each split payment.", 400);
   const ticket = {
     request_id: x.id,
     tracking_hash: digest(secret),
@@ -194,7 +197,8 @@ export async function POST(req: NextRequest) {
     total,
     payment_mode: pos ? x.paymentMode : "Unpaid",
     payment_status: paid ? "paid" : "pending",
-    status: paid && table ? "completed" : "new",
+    status: localAllowed && paid ? "completed" : paid && table ? "completed" : "new",
+    kot_status: localAllowed && paid ? "bumped" : "pending",
   };
   const { data, error } = await db.rpc("place_ticket", { ticket, lines });
   const row = Array.isArray(data) ? data[0] : data;

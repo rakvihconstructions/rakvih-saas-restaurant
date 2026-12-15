@@ -22,10 +22,14 @@ export default function OwnerMenuPage() {
     image: "",
   };
   const [form, setForm] = useState(initial);
+  const [sizes, setSizes] = useState("");
+  const [extras, setExtras] = useState("");
   const [editing, setEditing] = useState<MenuItem>();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const openEditor = (m?: MenuItem) => {
+    setSizes((m?.variants || []).map((v) => v.name + "=" + v.priceDelta).join("\n"));
+    setExtras((m?.addons || []).map((a) => a.name + "=" + a.price).join("\n"));
     setEditing(m);
     setError("");
     setForm(
@@ -53,6 +57,26 @@ export default function OwnerMenuPage() {
     const url = form.image.trim();
     if (url && !/^https:\/\/[^\s]+$/.test(url) && !/^\/themes\/[a-z-]+\.jpg$/.test(url))
       return setError("Use an HTTPS link for the dish photo.");
+    const parse = (text: string) =>
+      text
+        .split("\n")
+        .filter((l) => l.trim())
+        .map((l) => {
+          const at = l.lastIndexOf("=");
+          const name = l.slice(0, at).trim(),
+            price = Number(l.slice(at + 1));
+          if (at < 1 || !name || !Number.isFinite(price) || price < 0)
+            throw Error("Use one option per line as Name=Price, with a non-negative amount.");
+          return { id: crypto.randomUUID(), name, price };
+        });
+    let variants, addons;
+    try {
+      variants = parse(sizes).map((v) => ({ id: v.id, name: v.name, priceDelta: v.price }));
+      addons = parse(extras);
+    } catch (e) {
+      setError((e as Error).message);
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -60,10 +84,10 @@ export default function OwnerMenuPage() {
         id: crypto.randomUUID(),
         available: true,
         prepTimeMins: 12,
-        variants: [],
-        addons: [],
         ...editing,
         ...form,
+        variants,
+        addons,
         outletId: currentBrandOutlet.id,
         name: form.name.trim(),
         price,
@@ -240,6 +264,24 @@ export default function OwnerMenuPage() {
             value={form.image}
             onChange={(e) => setForm({ ...form, image: e.target.value })}
           />
+          <label className="block text-sm">
+            Sizes and additional price
+            <textarea
+              className="block w-full rounded-xl border p-3"
+              placeholder={"Regular=0\nLarge=60"}
+              value={sizes}
+              onChange={(e) => setSizes(e.target.value)}
+            />
+          </label>
+          <label className="block text-sm">
+            Add-ons and price
+            <textarea
+              className="block w-full rounded-xl border p-3"
+              placeholder={"Extra cheese=30"}
+              value={extras}
+              onChange={(e) => setExtras(e.target.value)}
+            />
+          </label>
           {error && (
             <p className="text-sm text-red-700" role="alert">
               {error}

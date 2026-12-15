@@ -100,6 +100,7 @@ export default function OwnerPortalLayout({ children }: { children: React.ReactN
         ...(hasCrm
           ? [{ label: "CRM & Loyalty", href: "/owner/customers", icon: HeartHandshake }]
           : []),
+        { label: "Operations", href: "/owner/operations", icon: ClipboardList },
         { label: "Support", href: "/support", icon: ClipboardList },
         { label: "Settings", href: "/owner/settings", icon: Settings },
       ],

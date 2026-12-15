@@ -16,6 +16,8 @@ grant usage on schema auth to authenticated,anon;`);
 const sql = readFileSync("supabase/schema.sql", "utf8");
 await run(sql);
 await run(sql);
+await run(readFileSync("supabase/migrations/20261215_restaurant_operations.sql","utf8"));
+await run(readFileSync("supabase/migrations/20261215_restaurant_operations.sql","utf8"));
 await run(readFileSync("supabase/seed.sql", "utf8"));
 const uid = "00000000-0000-0000-0000-000000000001";
 const rows = async (s) => (await db.query(s)).rows;
@@ -66,6 +68,29 @@ assert.equal((await rows("select * from staff_members"))[0].role, "Owner");
 assert.deepEqual(await rows("select * from orders"), []);
 assert.deepEqual(await rows("select * from order_items"), []);
 const [{ id: outlet }] = await rows("select id from brand_outlets");
+await assert.rejects(
+  db.query("insert into dining_tables(outlet_id,table_number) select id,'T-01' from brand_outlets"),
+  /already exists/,
+);
+const staffId = "00000000-0000-0000-0000-000000000077";
+await run(
+  "reset role;insert into auth.users values ('" +
+    staffId +
+    "');insert into user_profiles(id,email,full_name,role,staff_role,outlet_id) values ('" +
+    staffId +
+    "','staff@example.org','Staff','staff','Cashier','" +
+    outlet +
+    "');insert into staff_members(id,outlet_id,name,role) values ('" +
+    staffId +
+    "','" +
+    outlet +
+    "','Staff','Cashier');set role authenticated;update staff_members set active=false where id='" +
+    staffId +
+    "';reset role",
+);
+assert.equal((await rows("select active from user_profiles where id='" + staffId + "'"))[0].active, false);
+await run("update user_profiles set active=true where id='" + staffId + "';set role authenticated");
+assert.equal((await rows("select active from staff_members where id='" + staffId + "'"))[0].active, true);
 const [table1, table2] = await rows("select id from dining_tables order by id");
 await run("reset role");
 const line = [{ name: "Soup", price: 100, quantity: 1, veg_type: "veg", station: "Kitchen" }];
@@ -94,6 +119,28 @@ async function tableOrder(table) {
 }
 const first = await tableOrder(table1),
   second = await tableOrder(table2);
+await run("set role authenticated");
+await assert.rejects(
+  db.query("delete from dining_tables where id='" + table1.id + "'"),
+  /Finish the open table/,
+);
+await assert.rejects(
+  db.query("update dining_tables set seats=10 where id='" + table1.id + "'"),
+  /Finish the open table/,
+);
+await run(
+  "reset role; update user_profiles set role='staff',staff_role='Head Chef' where id='" +
+    owner +
+    "';set role authenticated",
+);
+await run("update orders set kot_status='bumped',status='out_for_delivery' where id='" + first + "'");
+await run(
+  "reset role;update user_profiles set role='owner',staff_role=null where id='" +
+    owner +
+    "';update orders set status='new',kot_status='pending' where id='" +
+    first +
+    "'",
+);
 const append = `select change_bill('${outlet}','${first}',100,'${JSON.stringify(line)}',null)`;
 await run(append);
 await assert.rejects(db.query(append), /no rows/);
@@ -127,6 +174,142 @@ assert.deepEqual(await rows("select visits,total_spent from customers"), [
   { visits: 1, total_spent: "315.00" },
 ]);
 assert.equal((await rows("select * from dining_tables where active_order_id is not null")).length, 0);
+
+// Refund retries, over-refunds, cash closing, procurement and recipe rollback.
+const idFirst = first;
+const refundSQL = "select record_refund('" + first + "',15,'Cash','refund-local','Returned item')";
+await run(refundSQL + ";" + refundSQL);
+assert.equal((await rows("select count(*)::int n from order_refunds"))[0].n, 1);
+await assert.rejects(
+  db.query("select record_refund('" + first + "',999,'Cash','refund-over','Invalid')"),
+  /remaining balance/,
+);
+await run("select close_business_day((now() at time zone 'Asia/Kolkata')::date,300,'Test closing')");
+assert.equal(Number((await rows("select variance from day_closings"))[0].variance), 0);
+await assert.rejects(
+  db.query("select close_business_day((now() at time zone 'Asia/Kolkata')::date,300,'Duplicate')"),
+  /unique constraint/,
+);
+await run(
+  "insert into suppliers(outlet_id,name) values ('" +
+    outlet +
+    "','Local supplier');insert into inventory_items(id,outlet_id,name,category,unit,current_stock) values ('ingredient-local','" +
+    outlet +
+    "','Flour','Ingredients','kg',0)",
+);
+const supplier = (await rows("select id from suppliers"))[0].id;
+const received =
+  "select receive_purchase('" +
+  supplier +
+  '\',\'INV-LOCAL\',\'[{"item":"ingredient-local","quantity":10,"cost":20}]\',true)';
+await run(received + ";" + received);
+assert.equal(Number((await rows("select current_stock from inventory_items"))[0].current_stock), 10);
+const dish = (await rows("select id from menu_items"))[0].id;
+await run(
+  "insert into menu_recipes values ('" + outlet + "','" + dish + "','ingredient-local',2);reset role",
+);
+const recipeTicket = {
+  outlet_id: outlet,
+  request_id: crypto.randomUUID(),
+  channel: "Kiosk",
+  order_type: "takeaway",
+  subtotal: 100,
+  total: 105,
+  discount_amount: 0,
+  cgst: 2.5,
+  sgst: 2.5,
+  packaging_charge: 0,
+  payment_status: "pending",
+  payment_mode: "Unpaid",
+  status: "new",
+};
+const lines = [
+  { menu_item_id: dish, name: "Dish", price: 100, quantity: 1, veg_type: "veg", station: "Kitchen" },
+];
+const [created] = (
+  await db.query("select id from place_ticket($1,$2)", [JSON.stringify(recipeTicket), JSON.stringify(lines)])
+).rows;
+assert.equal(
+  Number(
+    (await rows("select current_stock from inventory_items where id='ingredient-local'"))[0].current_stock,
+  ),
+  8,
+);
+await run("set role authenticated");
+await assert.rejects(
+  db.query(
+    "select settle_split('" +
+      created.id +
+      '\',100,0,\'[{"mode":"Cash","amount":50},{"mode":"UPI","amount":50}]\')',
+  ),
+  /must match/,
+);
+await run(
+  "select settle_split('" +
+    created.id +
+    '\',100,0,\'[{"mode":"Cash","amount":50},{"mode":"UPI","amount":55}]\')',
+);
+assert.equal(
+  (await rows("select count(*)::int n from order_tenders where order_id='" + created.id + "'"))[0].n,
+  2,
+);
+await assert.rejects(
+  db.query("update orders set status='cancelled' where id='" + created.id + "'"),
+  /refund recording/,
+);
+
+await run(
+  "reset role;insert into staff_members(id,outlet_id,name,role,auth_user_id) values ('legacy-captain','" +
+    outlet +
+    "','Legacy staff','Cashier','" +
+    staffId +
+    "');set role authenticated;update staff_members set active=false where id='legacy-captain';reset role",
+);
+assert.equal((await rows("select active from user_profiles where id='" + staffId + "'"))[0].active, false);
+await run("set role authenticated");
+
+await run("reset role");
+const beforeStock = Number(
+  (await rows("select current_stock from inventory_items where id='ingredient-local'"))[0].current_stock,
+);
+const cancelTicket = { ...recipeTicket, request_id: crypto.randomUUID() };
+const [cancelled] = (
+  await db.query("select id from place_ticket($1,$2)", [JSON.stringify(cancelTicket), JSON.stringify(lines)])
+).rows;
+await run("set role authenticated;update orders set status='cancelled' where id='" + cancelled.id + "'");
+assert.equal(
+  Number(
+    (await rows("select current_stock from inventory_items where id='ingredient-local'"))[0].current_stock,
+  ),
+  beforeStock,
+);
+await run("reset role");
+await assert.rejects(
+  db.query("select id from place_ticket($1,$2)", [
+    JSON.stringify({ ...recipeTicket, request_id: crypto.randomUUID() }),
+    JSON.stringify([{ ...lines[0], quantity: 999 }]),
+  ]),
+  /Insufficient ingredient stock/,
+);
+assert.equal(
+  Number(
+    (await rows("select current_stock from inventory_items where id='ingredient-local'"))[0].current_stock,
+  ),
+  beforeStock,
+);
+await run("set role authenticated");
+const tomorrow = new Date(Date.now() + 86400000 * 5).toISOString().slice(0, 10);
+const booking =
+  "insert into table_reservations(outlet_id,guest_name,guest_phone,party_size,reservation_date,time_slot,seating_preference) values ('" +
+  outlet +
+  "','Guest','9999999999',4,'" +
+  tomorrow +
+  "','8:00 PM','Any')";
+await run(booking);
+await run(
+  "update dining_tables set seats=1 where id<>(select assigned_table_id from table_reservations limit 1)",
+);
+await assert.rejects(db.query(booking), /No table available/);
 await run("reset role");
 assert.equal((await rows("select consume_limit('test',1,60) ok"))[0].ok, true);
 assert.equal((await rows("select consume_limit('test',1,60) ok"))[0].ok, false);
@@ -134,5 +317,5 @@ await run(`insert into auth.mfa_factors values ('${owner}','verified');set role 
 assert.deepEqual(await rows("select * from brand_outlets"), []);
 await db.close();
 console.log(
-  "PASS: schema upgrade, RLS, role boundaries, expired access, idempotent order and renewal, append, merge, settlement and table release",
+  "PASS: schema upgrade, RLS, role boundaries, expired access, idempotent order and renewal, append, merge, settlement, table release, split tenders, refunds, closing, purchasing, recipes and reservations",
 );

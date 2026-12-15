@@ -59,22 +59,22 @@ interface TableBookingSectionProps {
 
 const PARTY_SIZES = [1, 2, 3, 4, 5, 6, 8, 10, 12];
 const LUNCH_SLOTS = [
-  { time: "12:00 PM", status: "Available" },
-  { time: "12:30 PM", status: "Available" },
-  { time: "1:00 PM", status: "Popular" },
-  { time: "1:30 PM", status: "Popular" },
-  { time: "2:00 PM", status: "Available" },
-  { time: "2:30 PM", status: "Available" },
+  { time: "12:00 PM", status: "Check availability" },
+  { time: "12:30 PM", status: "Check availability" },
+  { time: "1:00 PM", status: "Check availability" },
+  { time: "1:30 PM", status: "Check availability" },
+  { time: "2:00 PM", status: "Check availability" },
+  { time: "2:30 PM", status: "Check availability" },
 ];
 const DINNER_SLOTS = [
-  { time: "6:30 PM", status: "Available" },
-  { time: "7:00 PM", status: "Available" },
-  { time: "7:30 PM", status: "Popular" },
-  { time: "8:00 PM", status: "Fast Filling" },
-  { time: "8:30 PM", status: "Fast Filling" },
-  { time: "9:00 PM", status: "Popular" },
-  { time: "9:30 PM", status: "Available" },
-  { time: "10:00 PM", status: "Available" },
+  { time: "6:30 PM", status: "Check availability" },
+  { time: "7:00 PM", status: "Check availability" },
+  { time: "7:30 PM", status: "Check availability" },
+  { time: "8:00 PM", status: "Check availability" },
+  { time: "8:30 PM", status: "Check availability" },
+  { time: "9:00 PM", status: "Check availability" },
+  { time: "9:30 PM", status: "Check availability" },
+  { time: "10:00 PM", status: "Check availability" },
 ];
 const OCCASIONS = [
   "Family Dinner",
@@ -128,12 +128,7 @@ export function TableBookingSection({
       const monthShort = d.toLocaleDateString("en-IN", { month: "short" });
       const dateNum = String(d.getDate());
       const subLabel = i === 0 ? "Today" : i === 1 ? "Tomorrow" : monthShort;
-      const value =
-        i === 0
-          ? `Today (${dateNum} ${monthShort})`
-          : i === 1
-          ? `Tomorrow (${dateNum} ${monthShort})`
-          : `${dayShort}, ${dateNum} ${monthShort}`;
+      const value = d.toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
       days.push({ value, dayShort, dateNum, subLabel });
     }
     return days;

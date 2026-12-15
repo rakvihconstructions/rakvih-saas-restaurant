@@ -1,0 +1,54 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Restaurant Local Counter</title><style>
+*{box-sizing:border-box}body{font:16px system-ui;background:#f3f8ef;color:#143421;margin:0}main{max-width:1100px;margin:auto;padding:24px}h1{font-size:28px}button,input,select{font:inherit;padding:12px;border-radius:12px;border:1px solid #ccdaca;margin:4px;background:white}button{cursor:pointer;font-weight:650}button.primary{background:#176a38;color:white}section{background:white;border:1px solid #dce8d8;border-radius:20px;padding:20px;margin:16px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}small{display:block;color:#536658}.error{background:#fff1dc;padding:16px;border-radius:12px}nav{display:flex;gap:8px;flex-wrap:wrap}@media print{body *{visibility:hidden}#receipt,#receipt *{visibility:visible}#receipt{position:absolute;left:0;top:0;width:72mm;margin:0;border:0;padding:3mm}#receipt button{display:none}@page{margin:3mm}}
+</style></head><body><main><h1>Restaurant Local Counter</h1><p>Connected through restaurant Wi-Fi. Sales are saved on the counter computer.</p><p id="message" role="status"></p><div id="app"></div><section id="receipt" hidden></section></main><script>
+const app=document.querySelector("#app"),message=document.querySelector("#message");
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let state,cart={},view="Order",lastOrderId=null;
+async function request(path,data){
+ const response=await fetch(path,{method:data?"POST":"GET",headers:data?{"Content-Type":"application/json"}:{},body:data?JSON.stringify(data):undefined});
+ const result=await response.json();if(!response.ok)throw Error(result.error);return result;
+}
+function say(error){message.textContent=error;message.className="error"}
+function download(value,name){const u=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:"application/json"}));const a=document.createElement("a");a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
+async function refresh(render=true){try{state=await request("/state");if(render)draw()}catch(e){if(!state)login();else say("Counter connection lost. Reconnect to restaurant Wi-Fi before continuing.")}}
+function login(){app.innerHTML='<section><h2>Staff sign-in</h2><form id="login"><input name="id" placeholder="Staff ID" autocomplete="username" required><input name="password" type="password" placeholder="Password" autocomplete="current-password" required><button class="primary">Sign in</button></form></section>';document.querySelector("#login").onsubmit=async e=>{e.preventDefault();try{await request("/login",Object.fromEntries(new FormData(e.target)));await refresh();message.textContent=""}catch(e){say(e.message)}}}
+function draw(){
+ const owner=state.user.role==="owner",chef=state.user.role==="chef";
+ if(chef)view="Kitchen";
+ const choices=chef?["Kitchen"]:["Order","Bills","Kitchen",...(owner?["Setup"]:[])];
+ app.innerHTML='<nav>'+choices.map(v=>'<button data-view="'+v+'">'+v+'</button>').join("")+'<button id="logout">Sign out</button></nav><p>'+esc(state.user.name)+" · "+esc(state.catalog.outlet.brandName||state.catalog.outlet.id)+'</p><div id="content"></div>';
+ app.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{view=b.dataset.view;draw()});
+ document.querySelector("#logout").onclick=async()=>{await request("/logout",{});state=null;cart={};login()};
+ const content=document.querySelector("#content");
+ if(view==="Order"){
+ content.innerHTML='<section><h2>New order</h2><label>Order type<select id="type"><option value="takeaway">Takeaway</option><option value="dine-in">Dine in</option></select></label><label>Table<select id="table"><option value="">Choose table</option>'+state.catalog.tables.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.number)+'</option>').join("")+'</select></label><div class="grid">'+state.catalog.menuItems.filter(m=>m.available).map(m=>'<button data-item="'+esc(m.id)+'">'+esc(m.name)+' · ₹'+esc(m.price)+' <strong>'+esc(cart[m.id]||0)+'</strong></button>').join("")+'</div><p id="cart"></p><button id="clear">Clear cart</button><button class="primary" id="order">Save order</button></section>';
+ content.querySelectorAll("[data-item]").forEach(b=>b.onclick=()=>{cart[b.dataset.item]=(cart[b.dataset.item]||0)+1;lastOrderId=null;b.querySelector("strong").textContent=cart[b.dataset.item];document.querySelector("#cart").textContent=Object.values(cart).reduce((a,b)=>a+b,0)+" items"});
+ document.querySelector("#clear").onclick=()=>{cart={};lastOrderId=null;draw()};
+ document.querySelector("#order").onclick=async e=>{e.target.disabled=true;try{
+ lastOrderId??=crypto.randomUUID();
+ const t=await request("/order",{requestId:lastOrderId,type:document.querySelector("#type").value,tableId:document.querySelector("#table").value,items:Object.entries(cart).map(([menuItemId,quantity])=>({menuItemId,quantity}))});
+ cart={};lastOrderId=null;view="Bills";await refresh();say("Saved "+t.orderNumber);
+ }catch(e){say(e.message)}finally{e.target.disabled=false}};
+ }else if(view==="Bills"||view==="Kitchen"){
+ const tickets=view==="Kitchen"?state.orders.filter(t=>!["cancelled"].includes(t.status)&&t.kotStatus!=="bumped"):state.orders;
+ content.innerHTML='<div class="grid">'+tickets.map(t=>'<section><h2>'+esc(t.orderNumber)+'</h2><small>'+esc(t.type)+" · "+esc(t.status)+" · "+esc(t.kotStatus)+'</small>'+t.items.map(i=>'<p>'+esc(i.quantity)+' × '+esc(i.name)+'</p>').join("")+(view==="Bills"?'<p><b>₹'+esc(t.total)+" · "+esc(t.paymentStatus)+'</b></p>':'')+(!t.synced&&view==="Kitchen"?'<button data-kitchen="'+esc(t.id)+'">Next kitchen status</button>':'')+(!t.synced&&t.paymentStatus==="pending"&&t.status!=="cancelled"&&["cashier","owner"].includes(state.user.role)?'<select data-method="'+esc(t.id)+'"><option>Cash</option><option>UPI</option><option>Card</option></select><button data-settle="'+esc(t.id)+'">Record payment</button>':'')+(view==="Bills"?'<button data-print="'+esc(t.id)+'">Receipt</button>':'')+(!t.synced&&owner&&t.paymentStatus==="pending"&&t.status!=="cancelled"?'<button data-cancel="'+esc(t.id)+'">Cancel order</button>':'')+'</section>').join("")+'</div>';
+ content.querySelectorAll("[data-kitchen]").forEach(b=>b.onclick=()=>update(b.dataset.kitchen,{kotStatus:{pending:"preparing",preparing:"ready",ready:"bumped"}[state.orders.find(t=>t.id===b.dataset.kitchen).kotStatus]}));
+ content.querySelectorAll("[data-settle]").forEach(b=>b.onclick=()=>{if(confirm("Confirm the payment has been received?"))update(b.dataset.settle,{action:"settle",mode:content.querySelector('[data-method="'+b.dataset.settle+'"]').value})});
+ content.querySelectorAll("[data-cancel]").forEach(b=>b.onclick=()=>{if(confirm("Cancel this unpaid order?"))update(b.dataset.cancel,{action:"cancel"})});
+ content.querySelectorAll("[data-print]").forEach(b=>b.onclick=()=>receipt(state.orders.find(t=>t.id===b.dataset.print)));
+ }else{
+ content.innerHTML='<section><h2>Import restaurant catalog</h2><p>Download the local counter catalog from the cloud owner Operations page while internet is available.</p><input type="file" accept=".json" id="catalog"><button id="export">Export completed sales for cloud sync</button><p>After importing sales in the cloud, upload the receipt report below.</p><input type="file" accept=".json" id="ack"></section><section><h2>Local staff account</h2><form id="staff"><input name="id" required placeholder="Staff ID"><input name="name" required placeholder="Name"><select name="role"><option value="cashier">Cashier</option><option value="captain">Waiter</option><option value="chef">Kitchen</option></select><input name="password" type="password" required minlength="12" placeholder="12+ character password"><button>Save staff</button></form><form id="disable"><input name="id" required placeholder="Staff ID to disable"><button>Disable staff</button></form></section>';
+ document.querySelector("#catalog").onchange=async e=>{try{await request("/catalog",JSON.parse(await e.target.files[0].text()));await refresh();say("Catalog imported.")}catch(e){say(e.message)}};
+ document.querySelector("#export").onclick=async()=>{try{download(await request("/export",{}),"local-sales.json")}catch(e){say(e.message)}};
+ document.querySelector("#ack").onchange=async e=>{try{const report=JSON.parse(await e.target.files[0].text());for(const row of report)await request("/ack",row);await refresh();say("Cloud receipts saved.")}catch(e){say(e.message)}};
+ for(const [id,path] of [["staff","/users"],["disable","/disable"]])document.querySelector("#"+id).onsubmit=async e=>{e.preventDefault();try{await request(path,Object.fromEntries(new FormData(e.target)));e.target.reset();say("Staff account saved.")}catch(e){say(e.message)}};
+ }
+}
+async function update(id,data){try{await request("/status",{id,...data});await refresh()}catch(e){say(e.message)}}
+function receipt(t){
+ const r=document.querySelector("#receipt");r.hidden=false;
+ r.innerHTML='<h2>'+esc(state.catalog.outlet.brandName||"Restaurant")+'</h2><p>Local receipt · '+esc(t.orderNumber)+'</p><p>'+esc(new Date(t.createdAt).toLocaleString())+'</p>'+t.items.map(i=>'<p>'+esc(i.name)+" × "+esc(i.quantity)+' · ₹'+esc(i.price*i.quantity)+'</p>').join("")+'<p>GST ₹'+esc(t.cgst+t.sgst)+'</p><p>Packaging ₹'+esc(t.packagingCharge)+'</p><h3>Total ₹'+esc(t.total)+'</h3><p>'+esc(t.paymentStatus)+" · "+esc(t.paymentMode)+'</p><p>Awaiting cloud reconciliation</p><button id="print-now">Print</button>';
+ document.querySelector("#print-now").onclick=()=>window.print();if(["owner","cashier"].includes(state.user.role)){const button=document.createElement("button");button.textContent="Print on Windows counter";button.onclick=async()=>{button.disabled=true;try{await request("/print",{id:t.id,requestId:crypto.randomUUID()});say("Receipt submitted to the counter printer.")}catch(e){say(e.message)}finally{button.disabled=false}};r.append(button)}r.scrollIntoView();
+}
+refresh();setInterval(()=>refresh(view==="Bills"||view==="Kitchen"),2500);
+</script></body></html>

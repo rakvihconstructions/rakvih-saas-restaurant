@@ -1,18 +1,31 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Download } from "lucide-react";
 import { usePos } from "@/context/PosContext";
 import { PageHeader } from "@/components/ui/PageHeader";
 
 export default function OwnerReportsPage() {
-  const { orders } = usePos();
+  const { orders: allOrders } = usePos();
+  const [from, setFrom] = useState(""),
+    [until, setUntil] = useState(""),
+    [payment, setPayment] = useState("all");
+  const orders = allOrders.filter((o) => {
+    const date = new Date(o.createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    return (
+      (!from || date >= from) &&
+      (!until || date <= until) &&
+      (payment === "all" || o.paymentStatus === payment)
+    );
+  });
 
   const exportCsv = () => {
-    const headers = ["OrderNo,Date,Channel,Type,Subtotal,Discount,CGST,SGST,Packaging,Total,Payment,PaymentStatus,Status"];
+    const headers = [
+      "OrderNo,Date,Channel,Type,Subtotal,Discount,CGST,SGST,Packaging,Total,Payment,PaymentStatus,Status",
+    ];
     const rows = orders.map(
       (o) =>
-        `${o.orderNumber},${new Date(o.createdAt).toISOString()},${o.channel},${o.type},${o.subtotal},${o.discountAmount},${o.cgst},${o.sgst},${o.packagingCharge},${o.total},${o.paymentMode},${o.paymentStatus},${o.status}`
+        `${o.orderNumber},${new Date(o.createdAt).toISOString()},${o.channel},${o.type},${o.subtotal},${o.discountAmount},${o.cgst},${o.sgst},${o.packagingCharge},${o.total},${o.paymentMode},${o.paymentStatus},${o.status}`,
     );
     const blob = new Blob([[...headers, ...rows].join("\n")], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -27,17 +40,49 @@ export default function OwnerReportsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Sales & GST Reports"
-        description="Complete invoice ledger with CGST/SGST splits and Tally-ready CSV exports."
+        description="Complete invoice ledger with CGST/SGST splits and CSV exports."
         action={
           <button
             onClick={exportCsv}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold shadow-brand transition"
           >
-            <Download className="w-4 h-4" /> Export CSV (Tally Ready)
+            <Download className="w-4 h-4" /> Export CSV
           </button>
         }
       />
 
+      <div className="flex flex-wrap gap-3 bg-white border rounded-2xl p-4">
+        <label>
+          From{" "}
+          <input
+            aria-label="Report start date"
+            type="date"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+        </label>
+        <label>
+          Through{" "}
+          <input
+            aria-label="Report end date"
+            type="date"
+            value={until}
+            onChange={(e) => setUntil(e.target.value)}
+          />
+        </label>
+        <select
+          aria-label="Payment status filter"
+          value={payment}
+          onChange={(e) => setPayment(e.target.value)}
+        >
+          <option value="all">All payments</option>
+          <option value="paid">Paid</option>
+          <option value="pending">Pending</option>
+        </select>
+        <a href="/owner/operations" className="font-bold text-green-800">
+          Refunds and cash reconciliation
+        </a>
+      </div>
       <div className="bg-white rounded-2xl border border-gray-200/80 shadow-soft overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -64,7 +109,9 @@ export default function OwnerReportsPage() {
                   <td className="py-3 px-4">₹{o.subtotal}</td>
                   <td className="py-3 px-4 text-gray-500">₹{(o.cgst + o.sgst).toFixed(2)}</td>
                   <td className="py-3 px-4 font-extrabold">₹{o.total}</td>
-                  <td className="py-3 px-4 text-xs font-bold">{o.paymentMode} · {o.paymentStatus}</td>
+                  <td className="py-3 px-4 text-xs font-bold">
+                    {o.paymentMode} · {o.paymentStatus}
+                  </td>
                   <td className="py-3 px-4">
                     <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold uppercase">
                       {o.status}

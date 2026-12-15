@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import {getSupabaseBrowserClient} from "@/lib/supabase/browser";
 import Link from "next/link";
 import {
   Printer,
@@ -56,6 +57,21 @@ export default function OwnerTablesPage() {
   const outletName = currentBrandOutlet?.outletName || "Koramangala Flagship";
   const cleanBase = baseUrl.replace(/\/+$/, "");
 
+  async function editTable(t:DiningTable,remove=false){
+    if(t.activeOrderId||t.status!=="free")return alert("Finish the open table first.");
+    if(remove&&!confirm("Delete table "+t.number+"?"))return;
+    let patch;
+    if(!remove){
+      const name=prompt("Table name",t.number);if(!name?.trim())return;
+      const seats=Number(prompt("Number of seats",String(t.seats)));if(!Number.isInteger(seats)||seats<1||seats>100)return alert("Enter 1–100 seats.");
+      patch={table_number:name.trim(),seats};
+    }
+    const db=getSupabaseBrowserClient();
+    const q=remove?db.from("dining_tables").delete():db.from("dining_tables").update(patch!);
+    const {error,data}=await q.eq("id",t.id).eq("outlet_id",currentBrandOutlet!.id).select("id");
+    if(error||data?.length!==1)alert(error?.message||"Table was not saved.");
+    window.dispatchEvent(new Event("rk-refresh"));
+  }
   const getTableUrl = (table: DiningTable) => `${cleanBase}/table/${table.id}`;
 
   const handleCopy = (table: DiningTable) => {
@@ -184,7 +200,7 @@ export default function OwnerTablesPage() {
 
                     <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#334155]">
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#E4F0DF]">
-                        <Users className="w-3 h-3 text-[#2E9240]" /> {res.partySize} Guests
+                        <Users className="w-3 h-3 text-[#2E9240]" /> {res.partySize} Guests {res.assignedTableId&&" · Table "+(tables.find(t=>t.id===res.assignedTableId)?.number||"assigned")}
                       </span>
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#E4F0DF]">
                         <Clock className="w-3 h-3 text-[#2E9240]" /> {res.date} · {res.timeSlot}
@@ -319,7 +335,7 @@ export default function OwnerTablesPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <p className="text-lg font-extrabold text-[#16212E]">{t.number}</p>
+                      <p className="text-lg font-extrabold text-[#16212E]">{t.number}</p><button onClick={()=>editTable(t)} className="text-xs underline">Edit</button><button onClick={()=>editTable(t,true)} className="text-xs text-red-700 underline">Delete</button>
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${statusStyle}`}>
                         {t.status.replace("_", " ")}
                       </span>
@@ -378,39 +394,7 @@ export default function OwnerTablesPage() {
         </div>
       </div>
 
-      {/* ESC/POS Station Printers */}
-      <div className="bg-white rounded-3xl border border-[#E6F1E0] shadow-soft p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-extrabold text-[#16212E] flex items-center gap-2">
-            <Printer className="w-4 h-4 text-[#2E9240]" /> ESC/POS Station Printers
-          </h2>
-          <span className="px-3 py-1 rounded-full bg-[#E7F9EC] text-[#1E873C] text-xs font-extrabold">
-            4/4 Printers Online
-          </span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          {[
-            { name: "Billing Counter Thermal 80mm", ip: "192.168.1.50", role: "Bills + Cash Drawer" },
-            { name: "Main Kitchen KOT Printer", ip: "192.168.1.51", role: "Curries & Biryani KOT" },
-            { name: "Tandoor Station Printer", ip: "192.168.1.52", role: "Starters & Naan KOT" },
-            { name: "Bar & Beverage Printer", ip: "192.168.1.53", role: "Cold Brew & Lassi KOT" },
-          ].map((pr) => (
-            <div
-              key={pr.name}
-              className="p-4 rounded-2xl bg-[#F7FCF4] border border-[#E4F0DF] flex flex-col justify-between gap-2"
-            >
-              <div>
-                <p className="font-extrabold text-[#16212E]">{pr.name}</p>
-                <p className="text-[#64748B] mt-0.5">LAN {pr.ip}</p>
-                <p className="text-[#5A6B62] font-semibold mt-1">{pr.role}</p>
-              </div>
-              <span className="inline-flex items-center gap-1 text-[#1E873C] font-extrabold">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Online
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
+      <section className="rounded-3xl border bg-white p-6"><h2 className="font-bold">Receipt printers</h2><p className="mt-2 text-sm text-slate-600">Receipts use your browser’s print dialog. Choose your installed printer and paper size. Direct kitchen printer and cash drawer connections have not been configured.</p></section>
 
       {/* Single Table Tent Preview Modal */}
       <Modal

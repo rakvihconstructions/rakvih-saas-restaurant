@@ -77,6 +77,20 @@ export async function POST(request: Request) {
 
     const staffRole = String(body.staffRole || "Cashier").trim();
     const phone = String(body.phone || "").trim();
+    const directoryId = String(body.directoryId || "");
+    if (directoryId) {
+      const { data: entry } = await admin
+        .from("staff_members")
+        .select("id,auth_user_id,role")
+        .eq("id", directoryId)
+        .eq("outlet_id", profile.outlet_id)
+        .maybeSingle();
+      if (!entry || entry.auth_user_id || entry.role !== staffRole)
+        return NextResponse.json(
+          { error: "Choose an unlinked staff entry with the same role." },
+          { status: 409 },
+        );
+    }
 
     if (!Object.hasOwn(terminals, staffRole) || !fullName || !email || !process.env.SITE_URL) {
       return NextResponse.json(
@@ -125,8 +139,8 @@ export async function POST(request: Request) {
             ? ["KDS", "Mark Ready"]
             : ["Captain App", "Table Orders"];
 
-    if (staffRole !== "Kiosk" && staffRole !== "Display")
-      await admin.from("staff_members").insert({
+    if (staffRole !== "Kiosk" && staffRole !== "Display") {
+      const member = {
         id: createdAuth.user.id,
         outlet_id: profile.outlet_id,
         name: fullName,
@@ -135,7 +149,29 @@ export async function POST(request: Request) {
         phone: phone || email,
         active: true,
         permissions,
-      });
+        auth_user_id: createdAuth.user.id,
+      };
+      const result = directoryId
+        ? await admin
+            .from("staff_members")
+            .update({ ...member, id: directoryId })
+            .eq("id", directoryId)
+            .eq("outlet_id", profile.outlet_id)
+            .is("auth_user_id", null)
+            .select("id")
+        : await admin.from("staff_members").insert(member).select("id");
+      const directoryError = result.error || (!result.data?.length ? Error("Staff entry changed") : null);
+      if (directoryError) {
+        await admin.from("user_profiles").update({ active: false }).eq("id", createdAuth.user.id);
+        return NextResponse.json(
+          {
+            error:
+              "The account was disabled because its staff entry could not be saved. Review the invited account before retrying.",
+          },
+          { status: 409 },
+        );
+      }
+    }
 
     return NextResponse.json({
       ok: true,

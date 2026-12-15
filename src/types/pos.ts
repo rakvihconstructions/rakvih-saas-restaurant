@@ -147,6 +147,7 @@ export interface WastageLog {
 }
 
 export interface StaffMember {
+  authUserId?:string;
   id: string;
   outletId?: string;
   name: string;
@@ -173,6 +174,7 @@ export interface CustomerRecord {
 }
 
 export interface TableReservation {
+  assignedTableId?:string;
   id: string;
   outletId: string;
   outletSlug: string;
@@ -209,6 +211,9 @@ export interface Coupon {
   minOrder: number;
   active: boolean;
   usageCount: number;
+  expiresAt?:string;
+  maxUses?:number;
+  perAccountLimit?:number;
 }
 
 export interface WebsiteConfig {

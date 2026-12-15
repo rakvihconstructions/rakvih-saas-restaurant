@@ -114,7 +114,8 @@ try {
       });
     if (url.pathname === "/api/orders") {
       order = route.request().postDataJSON();
-      if (order.channel === "POS") {
+      if(order.localCompleted)return route.continue();
+      if (order.channel === "POS"&&!order.localCompleted) {
         if (!attempt++) return route.fulfill({ status: 503, json: { error: "Temporary outage" } });
         return route.continue();
       }
@@ -127,6 +128,7 @@ try {
   for (const width of [1360, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     for (template of ["street-bistro", "royal-dine", "minimal-cafe", "midnight-lounge"]) {
+      if (page.url().startsWith(base)) await page.evaluate(() => sessionStorage.clear());
       await page.goto(base + "/r/test", { waitUntil: "domcontentloaded" });
       await page.locator(".rk-stage." + template + " h1").waitFor();
       await page.evaluate(async () => {
@@ -138,9 +140,9 @@ try {
       await page.screenshot({ path: out + "/" + template + "-" + width + ".png" });
       assert.equal(overflow, 0);
       if (template === "midnight-lounge") await page.getByLabel("Next photo").click();
-      await page.locator(".rk-links a").click();
+      await page.locator(".rk-links a").first().click();
       await page.locator(".rk-item button").first().click();
-      await page.getByLabel("Cart, 1 items").click();
+      await page.getByLabel("Cart, 1 items").first().click();
       await page.locator("#storefront-checkout").waitFor();
     }
   }
@@ -205,6 +207,19 @@ try {
   await page.getByRole("button", { name: "Save Dish" }).waitFor({ state: "hidden" });
   assert.equal(app.calls.menu.description, "Roasted tomato soup");
   assert.equal(app.calls.menu.outlet_id, "fixture");
+  await page.goto(base + "/owner/operations");
+  await page.getByRole("button", { name: "Suppliers", exact: true }).click();
+  await page.getByLabel("Supplier name", { exact: true }).fill("Test supplier");
+  await page.getByRole("button", { name: "Save supplier", exact: true }).click();
+  await page.getByRole("status").getByText("Saved successfully.").waitFor();
+  assert.equal(app.calls.supplier.name, "Test supplier");
+  assert.equal(app.calls.supplier.outlet_id, "fixture");
+  await page.getByRole("button",{name:"Local Counter",exact:true}).click();
+  const localSale={id:crypto.randomUUID(),outletId:"fixture",type:"takeaway",channel:"POS",items:[{menuItemId:"0",name:"Soup",price:240,quantity:1}],paymentStatus:"paid",paymentMode:"Cash",kotStatus:"bumped",discountAmount:0,total:272};
+  await page.getByLabel("Import completed local sales").setInputFiles({name:"local-sales.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify([localSale]))});
+  await page.getByRole("status").getByText(/Imported 1 bills/).waitFor();
+  assert.equal(app.calls.submit.ticket.status,"completed");
+  assert.equal(app.calls.submit.ticket.kot_status,"bumped");
   await page.goto(base + "/pos");
   await page
     .getByText(/The Copper Spoon POS/)

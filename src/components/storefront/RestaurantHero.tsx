@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { ArrowDownRight, ArrowLeft, ArrowRight, ShoppingBag, UserRound, UtensilsCrossed } from "lucide-react";
 import type { WebsiteTemplateId, WebsiteConfig } from "@/types/pos";
 import "./restaurant.css";
@@ -45,6 +46,9 @@ type Props = {
   onCart?: () => void;
   onReserve?: () => void;
   preview?: boolean;
+  hideHeader?: boolean;
+  menuHref?: string;
+  reserveHref?: string;
 };
 export function RestaurantHero({
   template,
@@ -58,6 +62,9 @@ export function RestaurantHero({
   onReserve,
   account,
   preview,
+  hideHeader = false,
+  menuHref = "#menu",
+  reserveHref,
 }: Props) {
   const design = designFor(template);
   const [slide, setSlide] = useState(0);
@@ -67,30 +74,40 @@ export function RestaurantHero({
   const lounge = design.id === "midnight-lounge",
     cafe = design.id === "minimal-cafe",
     royal = design.id === "royal-dine";
+
+  const showEmbeddedHeader = preview || !hideHeader;
+
   return (
-    <div className={"rk-stage " + design.id} id={preview ? undefined : "home"} inert={preview}>
-      <header className="rk-head">
-        <a href="#home" className="rk-wordmark">
-          {c.logoUrl ? <img alt="" src={c.logoUrl} /> : <UtensilsCrossed />}
-          <span>{name}</span>
-        </a>
-        <nav>
-          <a href="#menu">Menu</a>
-          <a href="#about">Our story</a>
-          {book && <a href="#reserve">Reservations</a>}
-          <a href="#contact">Visit us</a>
-        </nav>
-        <div className="rk-actions">
-          <button onClick={onAccount} aria-label="Account">
-            <UserRound />
-            <span>{account || "Sign in"}</span>
-          </button>
-          <button onClick={onCart} aria-label={"Cart, " + count + " items"}>
-            <ShoppingBag />
-            {count}
-          </button>
-        </div>
-      </header>
+    <div
+      className={"rk-stage " + design.id + (showEmbeddedHeader ? "" : " rk-no-head")}
+      id={preview ? undefined : "home"}
+      inert={preview}
+    >
+      {showEmbeddedHeader && (
+        <header className="rk-head">
+          <a href="#home" className="rk-wordmark">
+            {c.logoUrl ? <img alt="" src={c.logoUrl} /> : <UtensilsCrossed />}
+            <span>{name}</span>
+          </a>
+          <nav>
+            <a href="#home">Home</a>
+            <a href="#menu">Menu</a>
+            <a href="#about">Our story</a>
+            {book && <a href="#reserve">Reservations</a>}
+            <a href="#contact">Contact</a>
+          </nav>
+          <div className="rk-actions">
+            <button onClick={onAccount} aria-label="Account">
+              <UserRound />
+              <span>{account || "Sign in"}</span>
+            </button>
+            <button onClick={onCart} aria-label={"Cart, " + count + " items"}>
+              <ShoppingBag />
+              {count}
+            </button>
+          </div>
+        </header>
+      )}
       <div className="rk-cover">
         <figure key={index}>
           <picture>
@@ -139,11 +156,27 @@ export function RestaurantHero({
                     : "Made to order. Straight from our kitchen.")}
           </p>
           <div className="rk-links">
-            <a href="#menu">
-              {royal ? "Discover the menu" : cafe ? "See our menu" : "Order now"}
-              <ArrowDownRight />
-            </a>
-            {book && <button onClick={onReserve}>Book a table</button>}
+            {preview || menuHref.startsWith("#") ? (
+              <a href={menuHref}>
+                {royal ? "Discover the menu" : cafe ? "See our menu" : "Order now"}
+                <ArrowDownRight />
+              </a>
+            ) : (
+              <Link href={menuHref}>
+                {royal ? "Discover the menu" : cafe ? "See our menu" : "Order now"}
+                <ArrowDownRight />
+              </Link>
+            )}
+            {book &&
+              (reserveHref && !preview ? (
+                <Link href={reserveHref} className="rk-secondary-link">
+                  Book a table
+                </Link>
+              ) : (
+                <button type="button" onClick={onReserve}>
+                  Book a table
+                </button>
+              ))}
           </div>
         </div>
         {design.id === "street-bistro" && (

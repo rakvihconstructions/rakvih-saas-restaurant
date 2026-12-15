@@ -171,8 +171,8 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.table_reservations (id, outlet_id, outlet_slug, guest_name, guest_phone, guest_email, party_size, reservation_date, time_slot, seating_preference, special_requests, status, created_label)
 VALUES
-  ('res-1', 'bo-1', 'spice-route', 'Meera Krishnan', '+91 98450 66778', 'meera.k@gmail.com', 4, 'Today', '8:00 PM', 'Rooftop Patio', 'Anniversary dinner — window table if available', 'confirmed', '25 mins ago'),
-  ('res-2', 'bo-1', 'spice-route', 'Siddharth Menon', '+91 99002 44551', NULL, 6, 'Today', '8:30 PM', 'AC Lounge', 'High chair needed for toddler', 'pending', '8 mins ago')
+  ('res-1', 'bo-1', 'spice-route', 'Meera Krishnan', '+91 98450 66778', 'meera.k@gmail.com', 4, to_char(current_date+2,'YYYY-MM-DD'), '8:00 PM', 'Rooftop Patio', 'Anniversary dinner — window table if available', 'confirmed', '25 mins ago'),
+  ('res-2', 'bo-1', 'spice-route', 'Siddharth Menon', '+91 99002 44551', NULL, 2, to_char(current_date+2,'YYYY-MM-DD'), '8:30 PM', 'AC Lounge', 'High chair needed for toddler', 'pending', '8 mins ago')
 ON CONFLICT (id) DO NOTHING;
 UPDATE public.brand_outlets
 SET subscription_ends_at = NOW() + INTERVAL '365 days'

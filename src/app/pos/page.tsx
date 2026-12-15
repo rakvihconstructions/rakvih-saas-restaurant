@@ -162,7 +162,7 @@ function PosBillingWorkspace({
 
   const selectedTable = tables.find((t) => t.id === selectedTableId);
   const pendingBills=orders.filter(o=>o.type===orderType&&o.paymentStatus==="pending"&&o.status!=="cancelled"&&!o.offlineQueued);
-  const activeTableOrder=orderType==="dine-in"?orders.find(o=>o.id===selectedTable?.activeOrderId):pendingBills.find(o=>o.id===pendingId);
+  const activeTableOrder=pendingId?pendingBills.find(o=>o.id===pendingId):orderType==="dine-in"?orders.find(o=>o.id===selectedTable?.activeOrderId):undefined;
 
   const filteredMenu = menuItems.filter((m) => {
     if (!m.available) return false;
@@ -255,7 +255,7 @@ function PosBillingWorkspace({
       showToast("Add items to generate KOT");
       return;
     }
-    if(orderType==="dine-in"&&!selectedTable)return showToast("Choose a table first.");
+    if(orderType==="dine-in"&&!selectedTable&&!activeTableOrder)return showToast("Choose a table first.");
     if(activeTableOrder){
       if(orderType!=="dine-in")return showToast("Start a new order first.");
       if(await appendItemsToOrder(activeTableOrder.id,cart,"POS")){
@@ -287,7 +287,7 @@ function PosBillingWorkspace({
   };
 
   const handleSettleAndPrint = async () => {
-    if(orderType==="dine-in"&&!selectedTable)return showToast("Choose a table first.");
+    if(orderType==="dine-in"&&!selectedTable&&!activeTableOrder)return showToast("Choose a table first.");
     if(cart.length&&activeTableOrder)return showToast("Send the new dishes to the kitchen before settling the running bill.");
     if (cart.length > 0) {
       const created = await createOrder({
@@ -324,6 +324,7 @@ function PosBillingWorkspace({
     }
   };
 
+  const todayOrders=orders.filter(o=>new Date(o.createdAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"})===new Date().toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}));
   const offlineCount = orders.filter((o) => o.offlineQueued).length;
   const occupiedTables = tables.filter((t) => t.status !== "free");
   const getCategoryName = (categoryId: string) =>
@@ -378,7 +379,7 @@ function PosBillingWorkspace({
               <span>Customers ({customers.length})</span>
             </button>
             <button
-              onClick={() => setShowDayClose(true)}
+              onClick={() => window.location.assign("/pos/operations")}
               className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold text-slate-600 hover:text-[#1A3A2A] transition"
             >
               <FileText className="w-3.5 h-3.5" /> Orders ({orders.length})
@@ -740,7 +741,7 @@ function PosBillingWorkspace({
                       key={t.id}
                       onClick={() => {
                         setOrderType("dine-in");
-                        setSelectedTableId(t.id);
+                        setSelectedTableId(t.id);setPendingId("");
                         setCart([]);
                       }}
                       className={`min-w-[205px] bg-white/95 rounded-2xl p-3 text-left border transition shrink-0 shadow-xs hover:shadow-soft ${
@@ -1078,7 +1079,7 @@ function PosBillingWorkspace({
                   </div>
                 )}
 
-                {orderType!=="dine-in"&&pendingBills.length>0&&(
+                {pendingBills.length>0&&(
                  <select aria-label="Pending bills" value={pendingId} disabled={cart.length>0}
                  onChange={e=>{setPendingId(e.target.value);setDiscountPercent(0)}}
                  className="w-full rounded-2xl bg-white px-3 py-2 text-xs font-bold">
@@ -1089,7 +1090,7 @@ function PosBillingWorkspace({
                   <select
                     value={selectedTableId}
                     onChange={(e) => {
-                      setSelectedTableId(e.target.value);
+                      setSelectedTableId(e.target.value);setPendingId("");
                       setCart([]);
                     }}
                     className="w-full px-3.5 py-2 rounded-2xl bg-white/75 border border-white text-xs font-bold text-[#1E1548] focus:outline-none focus:bg-white"
@@ -1229,7 +1230,7 @@ function PosBillingWorkspace({
                   return (
                     <button
                       key={p.mode}
-                      onClick={() => setPaymentMode(p.mode)}
+                      onClick={() => {if(p.mode==="Split"){if(cart.length){showToast("Save the bill with KOT to KDS before recording a split payment.");return;}window.location.assign("/pos/operations");return;}setPaymentMode(p.mode)}}
                       className={`py-1.5 rounded-2xl text-[10px] font-extrabold flex flex-col items-center gap-0.5 border transition ${
                         paymentMode === p.mode
                           ? "bg-[#3C28A8] text-white border-[#3C28A8]"
@@ -1458,7 +1459,7 @@ function PosBillingWorkspace({
         <div className="fixed inset-0 z-50 bg-[#1D1645]/35 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-elevated space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-[#1E1548]">Day Close (Z-Report)</h3>
+              <h3 className="text-lg font-extrabold text-[#1E1548]">Daily Sales Summary</h3>
               <button onClick={() => setShowDayClose(false)}>
                 <X className="w-5 h-5" />
               </button>
@@ -1466,11 +1467,11 @@ function PosBillingWorkspace({
             <div className="space-y-2 text-sm bg-[#F3F0FF] p-4 rounded-2xl text-[#1E1548]">
               <div className="flex justify-between">
                 <span>Total Orders Today</span>
-                <strong>{orders.length}</strong>
+                <strong>{todayOrders.length}</strong>
               </div>
               <div className="flex justify-between">
-                <span>Total Gross Revenue</span>
-                <strong>₹{orders.reduce((s, o) => s + o.total, 0).toLocaleString("en-IN")}</strong>
+                <span>Confirmed Paid Sales</span>
+                <strong>₹{todayOrders.filter(o=>o.paymentStatus==="paid"&&o.status!=="cancelled"&&!o.offlineQueued).reduce((s, o) => s + o.total, 0).toLocaleString("en-IN")}</strong>
               </div>
               <div className="flex justify-between">
                 <span>Offline Queue Pending</span>
@@ -1483,12 +1484,12 @@ function PosBillingWorkspace({
             </div>
             <button
               onClick={() => {
-                setShowDayClose(false);
-                showToast("Day-End Z-Report emailed to Owner & synced!");
+                const rows=["Bill,Total,Payment,Status",...todayOrders.map(o=>[o.orderNumber,o.total,o.paymentMode,o.paymentStatus].join(","))];
+                const url=URL.createObjectURL(new Blob([rows.join("\n")],{type:"text/csv"}));const a=document.createElement("a");a.href=url;a.download="daily-sales.csv";a.click();URL.revokeObjectURL(url);
               }}
               className="w-full py-3 rounded-full bg-gradient-to-r from-[#38AA4C] to-[#268B3C] text-white text-sm font-bold"
             >
-              Confirm Day Close &amp; Send Z-Report
+              Download Daily Sales CSV
             </button>
           </div>
         </div>

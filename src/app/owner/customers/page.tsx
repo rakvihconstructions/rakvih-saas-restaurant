@@ -30,7 +30,7 @@ export default function OwnerCustomersPage() {
       (o) =>
         o.outletId === currentBrandOutlet.id ||
         o.outletSlug === currentBrandOutlet.slug ||
-        (currentBrandOutlet.id === "bo-1" && o.outletId === "out-1")
+        (currentBrandOutlet.id === "bo-1" && o.outletId === "out-1"),
     );
   }, [orders, currentBrandOutlet]);
 
@@ -94,6 +94,26 @@ export default function OwnerCustomersPage() {
           </div>
         </div>
 
+        <button
+          className="rounded-full border px-5 py-2 bg-white font-bold text-green-800"
+          onClick={() => {
+            const quote = (v: unknown) => '"' + String(v ?? "").replaceAll('"', '""') + '"';
+            const text = [
+              ["Name", "Visits", "Spend", "Points", "Tier"],
+              ...filtered.map((c) => [c.name, c.visits, c.totalSpent, c.loyaltyPoints, c.tier]),
+            ]
+              .map((r) => r.map(quote).join(","))
+              .join("\n");
+            const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "customer-segment.csv";
+            a.click();
+            URL.revokeObjectURL(url);
+          }}
+        >
+          Export filtered loyalty segment
+        </button>
         {filtered.length === 0 ? (
           <div className="bg-white rounded-3xl border border-[#E6F1E0] p-12 text-center space-y-2 text-[#64748B]">
             <ShoppingBag className="w-10 h-10 mx-auto opacity-40" />
@@ -101,7 +121,8 @@ export default function OwnerCustomersPage() {
               No guests recorded for {currentBrandOutlet?.brandName || "this outlet"} yet
             </p>
             <p className="text-xs">
-              When customers register or place an order on /r/{currentBrandOutlet?.slug}, their profile and loyalty points appear here automatically.
+              When customers register or place an order on /r/{currentBrandOutlet?.slug}, their profile and
+              loyalty points appear here automatically.
             </p>
           </div>
         ) : (
@@ -180,9 +201,7 @@ export default function OwnerCustomersPage() {
                 </div>
                 <div>
                   <p className="text-[10px] font-bold uppercase text-[#64748B]">Loyalty Points</p>
-                  <p className="text-lg font-extrabold text-[#5B3EE8]">
-                    {selectedCustomer.loyaltyPoints}
-                  </p>
+                  <p className="text-lg font-extrabold text-[#5B3EE8]">{selectedCustomer.loyaltyPoints}</p>
                 </div>
               </div>
 
@@ -190,8 +209,7 @@ export default function OwnerCustomersPage() {
                 <div className="py-10 text-center space-y-2 text-[#64748B]">
                   <ShoppingBag className="w-8 h-8 mx-auto opacity-40" />
                   <p className="text-sm font-bold">
-                    No live session bills recorded yet for this guest at{" "}
-                    {currentBrandOutlet?.brandName}.
+                    No live session bills recorded yet for this guest at {currentBrandOutlet?.brandName}.
                   </p>
                   <p className="text-xs">
                     New orders placed via your Website, POS, or QR Table Ordering appear here instantly.

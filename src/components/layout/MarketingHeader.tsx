@@ -13,7 +13,6 @@ const NAV_LINKS = [
   { label: "Integrations", href: "/integrations" },
   { label: "Pricing", href: "/pricing" },
   { label: "Contact", href: "/contact" },
-  { label:"Login", href:"/login" },
 ];
 
 export function MarketingHeader() {

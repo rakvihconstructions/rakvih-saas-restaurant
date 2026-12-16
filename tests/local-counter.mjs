@@ -38,6 +38,7 @@ try {
             name: "Soup",
             price: 100,
             available: true,
+            stockQuantity: 4,
             vegType: "veg",
             station: "Kitchen",
           },
@@ -54,6 +55,15 @@ try {
   };
   const t = await (await api("/order", req)).json();
   assert.equal(t.total, 210);
+  const remaining = async () => (await (await api("/state")).json()).catalog.menuItems[0].stockQuantity;
+  assert.equal(await remaining(),2);
+  const extra = {...req, type:"takeaway", tableId:undefined, requestId:crypto.randomUUID()};
+  const second = await (await api("/order",extra)).json();
+  assert.equal(await remaining(),0);
+  assert.equal((await api("/order",{...extra,requestId:crypto.randomUUID()})).status,400);
+  assert.ok((await api("/status",{id:second.id,action:"cancel"})).ok);
+  assert.equal(await remaining(),2);
+  assert.equal((await api("/status",{id:second.id,action:"cancel"})).status,400);
   assert.equal((await (await api("/order", req)).json()).id, t.id);
   assert.equal((await api("/order", { ...req, requestId: crypto.randomUUID() })).status, 400);
   assert.ok(

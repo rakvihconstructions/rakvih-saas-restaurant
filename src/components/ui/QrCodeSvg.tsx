@@ -20,7 +20,7 @@ export function QrCodeSvg({
 }: QrCodeSvgProps) {
   const matrix = useMemo(() => generateQrMatrix(value), [value]);
   const n = matrix.length;
-  const quiet = 2;
+  const quiet = 4;
   const viewSize = n + quiet * 2;
 
   return (

@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   ScanBarcode,
   Search,
-  Sparkles,
   Volume2,
   X,
 } from "lucide-react";
@@ -88,6 +87,7 @@ export function PosBarcodeScannerModal({
     const lower = clean.toLowerCase();
 
     const matchedIndex = menuItems.findIndex((item, idx) => {
+      if (!item.available || item.stockQuantity === 0) return false;
       const sku = getItemSku(item, idx).toLowerCase();
       return (
         sku === lower ||
@@ -180,6 +180,7 @@ export function PosBarcodeScannerModal({
   if (!open) return null;
 
   const filteredItems = menuItems.filter((item, idx) => {
+    if (!item.available || item.stockQuantity === 0) return false;
     if (!filterText.trim()) return true;
     const q = filterText.toLowerCase();
     return (
@@ -307,7 +308,7 @@ export function PosBarcodeScannerModal({
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-extrabold text-[#16212E] inline-flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#F5B025]" /> Quick-Scan Item Barcodes (Tap to Scan)
+                Quick-Scan Item Barcodes (Tap to Scan)
               </span>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />

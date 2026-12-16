@@ -1,20 +1,20 @@
 "use client";
 
 import React, { Suspense, useEffect, useState } from "react";
-import Link from "next/link";
+
 import { useSearchParams } from "next/navigation";
 import {
-  Lock,
+  Eye, EyeOff, Lock,
   Mail,
   ArrowRight,
   ShieldCheck,
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
-import { BrandLogo } from "@/components/ui/BrandLogo";
+import { PlatformLogo } from "@/components/ui/PlatformLogo";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 
-type AuthMode = "signin" | "bootstrap";
+type AuthMode = "signin" | "reset" | "bootstrap";
 
 function LoginContent() {
 
@@ -27,6 +27,7 @@ function LoginContent() {
 
   // Sign-in form
   const [email, setEmail] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState("");
 
   // First-time Super Admin bootstrap form (only visible if 0 super_admins exist)
@@ -171,101 +172,99 @@ function LoginContent() {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-[#F8FCF5] flex flex-col">
-      <header className="px-6 py-5 flex items-center justify-between max-w-6xl w-full mx-auto">
-        <Link href="/">
-          <BrandLogo variant="light" size="sm" subtitle="Restaurant SaaS OS" />
-        </Link>
-        <Link
-          href="/"
-          className="text-xs font-bold text-[#4A5C52] hover:text-[#1E873C] transition"
-        >
-          Back to Website
-        </Link>
-      </header>
+  const reset = mode === "reset";
+  const handleReset = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await getSupabaseBrowserClient().auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: location.origin + "/set-password",
+      });
+      if (result.error) throw result.error;
+      setNotice("Check your email for a password reset link.");
+    } catch {
+      setError("Unable to send a reset link. Please try again later.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-      <main className="flex-1 flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md space-y-5">
-          <div className="bg-white rounded-3xl border border-[#E5EFE0] shadow-card p-7 sm:p-8 space-y-6">
+  return (
+    <main className="login-stage grid min-h-[100svh] bg-[#f7f8ef] lg:grid-cols-2">
+      <div className="login-scene relative isolate flex flex-col justify-between overflow-hidden bg-[#07281e] px-6 py-4 sm:px-10 lg:p-14">
+        <img src="/images/outlets/restaurant.webp" alt="" className="absolute inset-0 -z-20 size-full object-cover" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#031c17]/95 via-[#062818]/30 to-[#021d14]/95"/>
+        <PlatformLogo />
+        <p className="hidden text-6xl font-extrabold leading-[1.06] tracking-tight text-white lg:block xl:text-7xl">
+          Your restaurant.<br/><em className="font-serif font-normal text-[#c7ffa5]">Your workspace.</em>
+        </p>
+      </div>
+      <div className="flex items-center justify-center px-5 py-9 sm:p-12">
+        <div className="login-panel w-full max-w-[420px] space-y-5">
+          <div className="space-y-5">
             {error && (
-              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-start gap-2.5">
+              <div role="alert" className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
             )}
 
             {notice && (
-              <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 flex items-start gap-2.5">
+              <div role="status" className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 flex items-start gap-2.5">
                 <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{notice}</span>
               </div>
             )}
 
-            {/* SIGN IN ONLY */}
-            {mode === "signin" && (
-              <form onSubmit={handleSignIn} className="space-y-4">
+            {mode !== "bootstrap" && (
+              <form onSubmit={reset ? handleReset : handleSignIn} className="space-y-6">
                 <div>
-                  <h1 className="text-2xl font-extrabold text-[#16212E]">
-                    Sign in to your workspace
+                  <h1 className="text-4xl font-extrabold tracking-tight text-[#0b3525] sm:text-5xl">
+                    {reset ? "Reset password" : "Welcome back"}
                   </h1>
-                  <p className="text-xs text-gray-500 mt-1">
-                    Enter your approved email ID and password to access your portal.
+                  <p className="mt-3 text-sm text-[#50665a]">
+                    {reset ? "Enter your email to get a password reset link." : "Sign in to open your restaurant apps."}
                   </p>
                 </div>
-
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                    Email Address
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="owner@restaurant.com"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1E873C]"
-                    />
+                  <label htmlFor="login-email" className="text-sm font-bold">Email address</label>
+                  <div className="relative mt-2">
+                    <Mail size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-green-900"/>
+                    <input id="login-email" type="email" required autoComplete="email" value={email}
+                      onChange={e => setEmail(e.target.value)} placeholder="you@restaurant.com" />
                   </div>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1.5">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="password"
-                      required
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter your password"
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:border-[#1E873C]"
-                    />
+                {!reset && <div>
+                  <label htmlFor="login-password" className="text-sm font-bold">Password</label>
+                  <div className="relative mt-2">
+                    <Lock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-green-900"/>
+                    <input id="login-password" type={showPassword ? "text" : "password"} required autoComplete="current-password"
+                      value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" />
+                    <button type="button" onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center text-green-900">
+                      {showPassword ? <EyeOff size={19}/> : <Eye size={19}/>}
+                    </button>
                   </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full py-3 rounded-full bg-[#1E873C] hover:bg-[#176E30] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 transition disabled:opacity-60"
-                >
-                  <span>{submitting ? "Signing in..." : "Sign In"}</span>
-                  <ArrowRight className="w-4 h-4" />
+                </div>}
+                <button type="submit" disabled={submitting}
+                  className="group flex w-full items-center justify-center gap-3 rounded-2xl bg-[#0b402c] py-4 font-bold text-white shadow-lg shadow-green-950/15 transition-colors hover:bg-[#1b5838] disabled:opacity-60">
+                  {reset ? submitting ? "Sending…" : "Send reset link" : submitting ? "Signing in…" : "Sign in"}
+                  <ArrowRight size={19} className="text-[#baff97] transition-transform motion-safe:group-hover:translate-x-1"/>
+                </button>
+                <button type="button" disabled={submitting} className="mx-auto block min-h-11 text-sm font-bold text-[#216640] hover:underline"
+                  onClick={() => {
+                    setMode(reset ? "signin" : "reset");
+                    setShowPassword(false);
+                    setError("");
+                    setNotice("");
+                  }}>
+                  {reset ? "Return to sign in" : "Sign-in help"}
                 </button>
               </form>
             )}
-
-            {mode==="signin"&&<button type="button" className="text-sm text-green-800 mt-4" onClick={async()=>{
-              if(!email.trim())return setError("Enter your email above first.");
-              const {error}=await getSupabaseBrowserClient().auth.resetPasswordForEmail(email.trim(),{redirectTo:location.origin+"/set-password"});
-              if(error)setError("Unable to send a reset link. Try later.");else{setError("");setNotice("Check your email for a password reset link.")}
-            }}>Forgot password?</button>}
             {/* ONE-TIME INITIALIZATION (Only if 0 super_admins exist) */}
             {mode === "bootstrap" && needsBootstrap && (
               <form onSubmit={handleBootstrap} className="space-y-4">
@@ -332,7 +331,7 @@ function LoginContent() {
             )}
           </div>
 
-          {needsBootstrap && mode !== "bootstrap" && (
+          {needsBootstrap && mode === "signin" && (
             <div className="bg-white rounded-2xl border border-emerald-200 p-4 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="w-5 h-5 text-[#1E873C] shrink-0" />
@@ -355,12 +354,9 @@ function LoginContent() {
             </div>
           )}
 
-          <p className="text-center text-[11px] text-gray-400">
-            Protected by Supabase Authentication · Encrypted Sessions
-          </p>
         </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }
 

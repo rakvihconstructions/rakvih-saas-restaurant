@@ -1,18 +1,21 @@
 "use client";
-import {SecondFactor} from "@/components/auth/SecondFactor";
+import { SecondFactor } from "@/components/auth/SecondFactor";
 
 import React, { useCallback, useEffect, useState } from "react";
 import { ShieldCheck, CheckCircle2, UserPlus, Users, AlertCircle, RefreshCw } from "lucide-react";
+import { ActionReview, type Review } from "@/components/admin/ActionReview";
+import { supabaseQueries } from "@/lib/supabase/queries";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { usePos } from "@/context/PosContext";
 import { UserProfile, UserRole } from "@/types/pos";
 
 export default function SuperAdminSettingsPage() {
-  const { platformSettings, updatePlatformSettings, brandOutlets } = usePos();
+  const { platformSettings, brandOutlets, authProfile } = usePos();
 
   const [defaultGst, setDefaultGst] = useState(platformSettings.defaultGst);
   const [autoSuspend, setAutoSuspend] = useState(platformSettings.autoSuspend);
   const [graceDays, setGraceDays] = useState(String(platformSettings.graceDays));
+  const [review, setReview] = useState<Review | null>(null);
   const [saved, setSaved] = useState(false);
 
   // Real Supabase Auth users
@@ -58,18 +61,70 @@ export default function SuperAdminSettingsPage() {
     loadAuthUsers();
   }, [loadAuthUsers]);
 
-  const handleSaveSettings = () => {
-    updatePlatformSettings({
-      defaultGst,
-      graceDays: Math.max(0, Number(graceDays) || 7),
-      autoSuspend,
+  function handleSaveSettings() {
+    const days = Number(graceDays);
+    if (!Number.isInteger(days) || days < 0 || graceDays.trim() === "") {
+      setUsersError("Enter a non-negative number of grace days.");
+      return;
+    }
+    setReview({
+      title: "Review platform settings",
+      summary: "Save these platform defaults. Renewal and outlet tax logic currently use their own settings.",
+      details: [
+        ["Default GST", defaultGst],
+        ["Grace days", String(days)],
+        ["Auto-suspend preference", autoSuspend ? "Enabled" : "Disabled"],
+      ],
+      action: "Save settings",
+      run: async () => {
+        const result = await supabaseQueries.upsertPlatformSettings({
+          ...platformSettings,
+          defaultGst,
+          graceDays: days,
+          autoSuspend,
+        });
+        if (!Array.isArray(result) || result.length !== 1) throw Error("Could not save platform settings.");
+        setSaved(true);
+        window.dispatchEvent(new Event("rk-refresh"));
+      },
     });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
-  };
+  }
 
-  const handleCreateUser = async (e: React.FormEvent) => {
+  function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
+    const draft = {
+      fullName: fullName.trim(),
+      email: email.trim().toLowerCase(),
+      password,
+      role,
+      outletId: role === "super_admin" ? null : outletId,
+    };
+    setReview({
+      title: "Review new account",
+      summary: "This creates a sign-in account and grants the selected role.",
+      details: [
+        ["Name", draft.fullName],
+        ["Email", draft.email],
+        ["Role", draft.role],
+        [
+          "Scope",
+          draft.outletId
+            ? brandOutlets.find((o) => o.id === draft.outletId)?.brandName || draft.outletId
+            : "All platform outlets",
+        ],
+      ],
+      action: "Create account",
+      run: () => createAccount(draft),
+    });
+  }
+
+  const createAccount = async (draft: {
+    fullName: string;
+    email: string;
+    password: string;
+    role: UserRole;
+    outletId: string | null;
+  }) => {
     setCreateError("");
     setCreateSuccess("");
     setCreating(true);
@@ -78,17 +133,11 @@ export default function SuperAdminSettingsPage() {
       const res = await fetch("/api/admin/create-user", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fullName: fullName.trim(),
-          email: email.trim().toLowerCase(),
-          password,
-          role,
-          outletId: role === "super_admin" ? null : outletId,
-        }),
+        body: JSON.stringify(draft),
       });
       const json = await res.json();
       if (!res.ok) {
-        setCreateError(json.error || "Failed to create user.");
+        throw Error(json.error || "Failed to create user.");
       } else {
         setCreateSuccess(`Created ${json.user.email} (${json.user.role}) in Supabase Auth.`);
         setFullName("");
@@ -96,38 +145,49 @@ export default function SuperAdminSettingsPage() {
         setPassword("");
         await loadAuthUsers();
       }
-    } catch {
-      setCreateError("Network error while creating user.");
+    } catch (e) {
+      throw Error("Could not create account. " + (e instanceof Error ? e.message : ""));
     } finally {
       setCreating(false);
     }
   };
 
-  const handleToggleActive = async (user: UserProfile) => {
-    try {
-      const res = await fetch("/api/admin/users", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: user.id, active: !user.active }),
-      });
-      if (res.ok) {
-        setAuthUsers((prev) =>
-          prev.map((u) => (u.id === user.id ? { ...u, active: !u.active } : u))
-        );
-      }
-    } catch {
-      // ignore
-    }
-  };
+  function handleToggleActive(user: UserProfile) {
+    const action = user.active ? "Revoke access" : "Restore access";
+    setReview({
+      title: action,
+      summary: user.active
+        ? "This account will lose access to its assigned workspace."
+        : "This account will regain the permissions of its assigned role.",
+      details: [
+        ["Account", user.fullName],
+        ["Email", user.email],
+        ["Role", user.role],
+        ["Current access", user.active ? "Active" : "Disabled"],
+      ],
+      action,
+      danger: user.active,
+      run: async () => {
+        const response = await fetch("/api/admin/users", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId: user.id, active: !user.active }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw Error(result.error || "Could not update access.");
+        await loadAuthUsers();
+      },
+    });
+  }
 
   return (
     <div className="space-y-6">
+      <ActionReview review={review} close={() => setReview(null)} />
       <PageHeader
         title="Platform Settings & Auth Users"
         description="Configure global GST defaults, subscription grace windows, and real Supabase Auth accounts for Super Admins and Restaurant Owners."
       />
-      <SecondFactor/>
-
+      <SecondFactor />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Tax & Subscription Rules */}
@@ -224,9 +284,7 @@ export default function SuperAdminSettingsPage() {
             ) : (
               <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
                 {authUsers.map((usr) => {
-                  const linkedOutlet = usr.outletId
-                    ? brandOutlets.find((b) => b.id === usr.outletId)
-                    : null;
+                  const linkedOutlet = usr.outletId ? brandOutlets.find((b) => b.id === usr.outletId) : null;
                   return (
                     <div
                       key={usr.id}
@@ -250,6 +308,7 @@ export default function SuperAdminSettingsPage() {
                       </div>
                       <button
                         type="button"
+                        disabled={usr.id === authProfile?.id}
                         onClick={() => handleToggleActive(usr)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
                           usr.active
@@ -257,7 +316,11 @@ export default function SuperAdminSettingsPage() {
                             : "border-gray-200 bg-white text-gray-500 hover:bg-gray-100"
                         }`}
                       >
-                        {usr.active ? "Active" : "Disabled"}
+                        {usr.id === authProfile?.id
+                          ? "Your account"
+                          : usr.active
+                            ? "Revoke access"
+                            : "Restore access"}
                       </button>
                     </div>
                   );

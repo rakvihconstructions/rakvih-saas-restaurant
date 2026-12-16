@@ -17,42 +17,79 @@ import { usePos } from "@/context/PosContext";
 import { StatCard } from "@/components/ui/StatCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 
-import {supabaseRest} from "@/lib/supabase/client";
-import {getOutletAccessState} from "@/lib/subscription";
+import { supabaseRest } from "@/lib/supabase/client";
+import { getOutletAccessState } from "@/lib/subscription";
 export default function SuperAdminOverviewPage() {
   const { brandOutlets, demoLeads, tickets } = usePos();
 
-  const [payments,setPayments]=React.useState<{paid_at:string;amount_paise:number}[]>([]);
-  React.useEffect(()=>{supabaseRest<typeof payments>("billing_events",{query:"select=paid_at,amount_paise&order=paid_at.desc"}).then(rows=>setPayments(rows||[])).catch(()=>setPayments([]))},[]);
-  const REVENUE_SERIES=Array.from({length:6},(_,i)=>{
-    const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-5+i);
-    return {month:d.toLocaleDateString("en-IN",{month:"short"}),amount:payments.filter(p=>new Date(p.paid_at).toISOString().slice(0,7)===d.toISOString().slice(0,7)).reduce((s,p)=>s+p.amount_paise/100,0)};
+  const [payments, setPayments] = React.useState<{ paid_at: string; amount_paise: number }[]>([]);
+  React.useEffect(() => {
+    supabaseRest<typeof payments>("billing_events", {
+      query: "select=paid_at,amount_paise&order=paid_at.desc",
+    })
+      .then((rows) => setPayments(rows || []))
+      .catch(() => setPayments([]));
+  }, []);
+  const REVENUE_SERIES = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - 5 + i);
+    return {
+      month: d.toLocaleDateString("en-IN", { month: "short" }),
+      amount: payments
+        .filter((p) => new Date(p.paid_at).toISOString().slice(0, 7) === d.toISOString().slice(0, 7))
+        .reduce((s, p) => s + p.amount_paise / 100, 0),
+    };
   });
-  const peak=Math.max(1,...REVENUE_SERIES.map(r=>r.amount));
-  const activeOutlets = brandOutlets.filter((b) => b.status === "active" && getOutletAccessState(b).allowed).length;
+  const peak = Math.max(1, ...REVENUE_SERIES.map((r) => r.amount));
+  const activeOutlets = brandOutlets.filter(
+    (b) => b.status === "active" && getOutletAccessState(b).allowed,
+  ).length;
   const totalArr = brandOutlets
-    .filter((b) => b.status==="active" && b.paymentStatus==="paid" && getOutletAccessState(b).allowed)
-    .reduce((sum, b) => sum + (b.billingCycle==="monthly"?({"Core POS":1099,"Growth Suite":1899,Enterprise:2999}[b.plan]*12):b.annualFee), 0);
+    .filter((b) => b.status === "active" && b.paymentStatus === "paid" && getOutletAccessState(b).allowed)
+    .reduce(
+      (sum, b) =>
+        sum +
+        (b.billingCycle === "monthly"
+          ? { "Core POS": 1099, "Growth Suite": 1899, Enterprise: 2999 }[b.plan] * 12
+          : b.annualFee),
+      0,
+    );
   const overdueCount = brandOutlets.filter((b) => b.paymentStatus !== "paid").length;
   const openTickets = tickets.filter((t) => t.status !== "Resolved").length;
   const storefrontCount = brandOutlets.filter((b) => b.addons.includes("Online Storefront")).length;
 
   const planCounts = [
-    { label: "Enterprise", count: brandOutlets.filter((b) => b.plan === "Enterprise").length, color: "bg-[#2E9240]" },
-    { label: "Growth Suite", count: brandOutlets.filter((b) => b.plan === "Growth Suite").length, color: "bg-[#7C5CFA]" },
-    { label: "Core POS", count: brandOutlets.filter((b) => b.plan === "Core POS").length, color: "bg-[#E59D1C]" },
+    {
+      label: "Enterprise",
+      count: brandOutlets.filter((b) => b.plan === "Enterprise").length,
+      color: "bg-[#2E9240]",
+    },
+    {
+      label: "Growth Suite",
+      count: brandOutlets.filter((b) => b.plan === "Growth Suite").length,
+      color: "bg-[#7C5CFA]",
+    },
+    {
+      label: "Core POS",
+      count: brandOutlets.filter((b) => b.plan === "Core POS").length,
+      color: "bg-[#E59D1C]",
+    },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Platform Command Center"
-        description="Executive snapshot of SaaS revenue, active restaurant outlets, live storefronts, and platform SLA."
+        description="Executive snapshot of SaaS revenue, active restaurant outlets, live storefronts, and support activity."
         action={
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#E7F9EC] border border-[#BFEAC9] text-[#1E873C] text-xs font-extrabold">
+          <Link
+            href="/super-admin/integrations"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#E7F9EC] border border-[#BFEAC9] text-[#1E873C] text-xs font-extrabold"
+          >
             <Activity className="w-3.5 h-3.5" />
-            <span>All Systems Operational · 99.96% SLA</span>
-          </div>
+            <span>View system health</span>
+          </Link>
         }
       />
 
@@ -61,7 +98,7 @@ export default function SuperAdminOverviewPage() {
         <StatCard
           label="Annual Recurring Rev"
           value={`₹${totalArr.toLocaleString("en-IN")}`}
-          subtext={`₹${Math.round(totalArr/12).toLocaleString("en-IN")} monthly recurring`}
+          subtext={`₹${Math.round(totalArr / 12).toLocaleString("en-IN")} monthly recurring`}
           subtextTone="positive"
           icon={TrendingUp}
           iconBg="bg-[#FFDF8E]"
@@ -105,7 +142,8 @@ export default function SuperAdminOverviewPage() {
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="w-5 h-5 text-[#D97706] shrink-0" />
             <span>
-              <strong>Billing Attention Required:</strong> {overdueCount} outlet(s) have due or overdue renewal invoices.
+              <strong>Billing Attention Required:</strong> {overdueCount} outlet(s) have due or overdue
+              renewal invoices.
             </span>
           </div>
           <Link href="/super-admin/invoices" className="text-xs font-extrabold text-[#92400E] underline">
@@ -123,7 +161,7 @@ export default function SuperAdminOverviewPage() {
               <p className="text-xs text-[#64748B]">Subscription payments received</p>
             </div>
             <span className="px-3 py-1 rounded-full bg-[#E7F9EC] text-[#1E873C] text-xs font-extrabold">
-              ₹{REVENUE_SERIES.reduce((n,r)=>n+r.amount,0).toLocaleString("en-IN")}
+              ₹{REVENUE_SERIES.reduce((n, r) => n + r.amount, 0).toLocaleString("en-IN")}
             </span>
           </div>
           <div className="grid grid-cols-6 gap-3 items-end h-44 pt-4">
@@ -131,7 +169,8 @@ export default function SuperAdminOverviewPage() {
               <div key={bar.month} className="flex flex-col items-center gap-2 h-full justify-end">
                 <div className="w-full max-w-[44px] bg-[#F2F8EE] rounded-2xl h-full flex items-end overflow-hidden">
                   <div
-                    title={`₹${bar.amount}`} style={{height:`${bar.amount/peak*100}%`}}
+                    title={`₹${bar.amount}`}
+                    style={{ height: `${(bar.amount / peak) * 100}%` }}
                     className="w-full rounded-2xl bg-gradient-to-t from-[#268B3C] to-[#7CD85E] transition-all duration-500"
                   />
                 </div>

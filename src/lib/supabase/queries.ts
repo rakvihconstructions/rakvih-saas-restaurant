@@ -8,6 +8,7 @@ import {
   DemoLead,
   DiningTable,
   InventoryItem,
+  MenuCategory,
   MenuItem,
   Order,
   OrderItem,
@@ -61,6 +62,30 @@ export function mapBrandOutlet(r: any): BrandOutlet {
   };
 }
 
+// Keep large menus complete when PostgREST limits a single response.
+async function menuRows<T>(table: "menu_items" | "menu_categories", query: string) {
+  const rows: T[] = [];
+  for (;;) {
+    const page = await supabaseRest<T[]>(table, { query: query + "&limit=500&offset=" + rows.length });
+    if (!page) return null;
+    rows.push(...page);
+    if (page.length < 500) return rows;
+  }
+}
+
+interface MenuGroupRow {
+  id: string;
+  name: string;
+  icon: string;
+  parent_id?: string | null;
+  outlet_id?: string | null;
+}
+
+export function mapMenuGroup(row: MenuGroupRow): MenuCategory {
+  return { id: row.id, name: row.name, icon: row.icon,
+    parentId: row.parent_id ?? undefined, outletId: row.outlet_id ?? undefined };
+}
+
 export function mapMenuItem(r: any): MenuItem {
   return {
     id: r.id,
@@ -69,6 +94,8 @@ export function mapMenuItem(r: any): MenuItem {
     barcode: r.barcode || undefined,
     name: r.name,
     categoryId: r.category_id,
+    subcategoryId: r.subcategory_id ?? undefined,
+    stockQuantity: r.stock_quantity,
     description: r.description || "",
     price: Number(r.price),
     channelPrices: r.channel_prices || {
@@ -243,7 +270,7 @@ function mapDemoLead(r: any): DemoLead {
 function mapTicket(r: any): SupportTicket {
   return {
     id: r.id,
-    outletId: r.outlet_id || "bo-1",
+    outletId: r.outlet_id,
     outletName: r.outlet_name,
     subject: r.subject,
     category: r.category,
@@ -356,6 +383,7 @@ export const supabaseQueries = {
     const [
       brandOutletsRaw,
       menuItemsRaw,
+      groupRows,
       tablesRaw,
       ordersRaw,
       inventoryRaw,
@@ -374,7 +402,8 @@ export const supabaseQueries = {
       platformAnnouncementsRaw,
     ] = await Promise.all([
       supabaseRest<unknown[]>("brand_outlets", { query: `order=created_at.asc${brandFilter}` }).catch(() => null),
-      supabaseRest<unknown[]>("menu_items", { query: `order=created_at.desc${outletFilter}` }).catch(() => null),
+      menuRows<unknown>("menu_items", `order=created_at.desc,id.asc${outletFilter}`).catch(() => null),
+      menuRows<MenuGroupRow>("menu_categories", "order=sort_order.asc,name.asc,id.asc").catch(() => null),
       supabaseRest<unknown[]>("dining_tables", { query: `order=table_number.asc${outletFilter}` }).catch(() => null),
       (async()=>{
         const rows:unknown[]=[];
@@ -405,6 +434,9 @@ export const supabaseQueries = {
     return {
       brandOutlets: brandOutletsRaw?.map(mapBrandOutlet),
       menuItems: menuItemsRaw?.map(mapMenuItem),
+      menuGroups: groupRows?.length ? groupRows.map(mapMenuGroup) : undefined,
+      menuSetup: !groupRows || !menuItemsRaw ? "error" as const :
+        groupRows[0] && "parent_id" in groupRows[0] && "outlet_id" in groupRows[0] ? "ready" as const : "legacy" as const,
       tables: tablesRaw?.map(mapTable),
       orders: ordersRaw?.map(mapOrder),
       inventory: inventoryRaw?.map(mapInventory),
@@ -468,6 +500,15 @@ export const supabaseQueries = {
   },
 
   // --- MENU ---
+  async createMenuGroup(outletId: string, name: string, parentId?: string) {
+    const rows = await supabaseRest<MenuGroupRow[]>("menu_categories", {
+      method: "POST",
+      body: { id: crypto.randomUUID(), name, outlet_id: outletId, parent_id: parentId || null, sort_order: 100 },
+    });
+    if (!rows?.[0]) throw Error("Missing saved category");
+    return mapMenuGroup(rows[0]);
+  },
+
   async insertMenuItem(item: MenuItem) {
     return supabaseRest("menu_items", {
       method: "POST",
@@ -476,6 +517,7 @@ export const supabaseQueries = {
         id: item.id,
         outlet_id: item.outletId || "bo-1",
         category_id: item.categoryId,
+        ...(item.subcategoryId !== undefined ? { subcategory_id: item.subcategoryId || null } : {}),
         sku: item.sku || null,
         barcode: item.barcode || null,
         name: item.name,
@@ -495,7 +537,16 @@ export const supabaseQueries = {
     });
   },
 
-  async toggleMenuItemStock(itemId: string, available: boolean) {
+  async setMenuStock(item: MenuItem, quantity: number | null) {
+    const expected = item.stockQuantity === null ? "is.null" : "eq." + item.stockQuantity;
+    return supabaseRest<{ id: string; stock_quantity: number | null }[]>("menu_items", {
+      method: "PATCH",
+      query: `id=eq.${encodeURIComponent(item.id)}&outlet_id=eq.${encodeURIComponent(item.outletId!)}&stock_quantity=${expected}&select=id,stock_quantity`,
+      body: { stock_quantity: quantity },
+    });
+  },
+
+  async setMenuAvailability(itemId: string, available: boolean) {
     return supabaseRest("menu_items", {
       method: "PATCH",
       query: `id=eq.${encodeURIComponent(itemId)}`,
@@ -701,7 +752,6 @@ export const supabaseQueries = {
   async createSupportTicket(ticket: SupportTicket, outletId = "bo-1") {
     return supabaseRest("support_tickets", {
       method: "POST",
-      preferMerge: true,
       body: {
         id: ticket.id,
         outlet_id: ticket.outletId || outletId,

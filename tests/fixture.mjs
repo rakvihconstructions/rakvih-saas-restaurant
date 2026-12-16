@@ -2,7 +2,8 @@ import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { resolve } from "node:path";
-export async function startTestApp(base) {
+export async function startTestApp(base, { admin = false } = {}) {
+  const categories = [{id:"cat-starters", name:"Starters", parent_id:null, outlet_id:null, icon:"Flame"}];
   const outlet = {
     id: "fixture",
     brand_name: "The Copper Spoon",
@@ -14,6 +15,9 @@ export async function startTestApp(base) {
     trial_ends_at: new Date(Date.now() + 30 * 86400000).toISOString(),
     addons: [],
     annual_fee: 18000,
+    billing_cycle: "annual",
+    payment_status: "due",
+    renewal_date: "1 January 2027",
     gst_rate: 5,
     website_config: {},
   };
@@ -24,14 +28,30 @@ export async function startTestApp(base) {
     user_metadata: {},
     app_metadata: {},
   };
-  const profile = { ...user, full_name: "Test owner", outlet_id: outlet.id, role: "owner", active: true };
+  const profile = {
+    ...user,
+    full_name: "Test owner",
+    outlet_id: outlet.id,
+    role: admin ? "super_admin" : "owner",
+    active: true,
+  };
   const calls = {};
+  const supportTicket = {
+    id: "ticket-1",
+    outlet_id: outlet.id,
+    outlet_name: outlet.brand_name,
+    subject: "Counter printer setup",
+    status: "Open",
+    priority: "High",
+    category: "Hardware",
+    messages: [],
+  };
   const provider = createServer(async (req, res) => {
     const path = new URL(req.url, "http://127.0.0.1").pathname;
     res.setHeader("Access-Control-Allow-Origin", base);
     res.setHeader(
       "Access-Control-Allow-Headers",
-      "Authorization,apikey,prefer,content-type,x-client-info,x-supabase-api-version",
+      "Authorization,apikey,prefer,content-type,x-client-info,x-supabase-api-version,content-profile,accept-profile",
     );
     res.setHeader("Access-Control-Allow-Methods", "POST, GET, PATCH, OPTIONS");
     res.setHeader("Content-Type", "application/json");
@@ -42,6 +62,44 @@ export async function startTestApp(base) {
       for await (const part of req) s += part;
       return JSON.parse(s || "{}");
     };
+    if (admin && path === "/rest/v1/billing_events")
+      return send([
+        {
+          reference: "manual:test-ledger",
+          outlet_id: outlet.id,
+          paid_at: "2026-12-10T10:00:00Z",
+          cycle: "annual",
+          amount_paise: 2124000,
+        },
+      ]);
+    if (admin && path === "/rest/v1/support_tickets") {
+      if (req.method === "PATCH") Object.assign(supportTicket, await read());
+      return send([supportTicket]);
+    }
+    if (admin && path === "/rest/v1/audit_logs")
+      return send([
+        {
+          id: "audit-1",
+          actor: "Test owner",
+          action: "Outlet provisioned",
+          target: outlet.brand_name,
+          timestamp_label: "15 Dec 2026",
+        },
+      ]);
+    if (admin && path === "/rest/v1/platform_announcements" && req.method === "POST") {
+      calls.announcement = await read();
+      return send([calls.announcement]);
+    }
+    if (!admin && path === "/rest/v1/platform_announcements") return send([
+      {id:"maintenance",title:"Kitchen maintenance notice",body:"Restart at midnight.",active:true,audience:"Growth Suite & Enterprise"},
+      {id:"enterprise",title:"Enterprise private rollout",body:"Coming soon.",active:true,audience:"Enterprise Only"},
+    ]);
+    if (admin && path === "/rest/v1/platform_announcements")
+      return send(calls.announcement ? [calls.announcement] : []);
+    if (admin && path === "/rest/v1/platform_settings" && req.method === "POST") {
+      calls.settings = await read();
+      return send([calls.settings]);
+    }
     if (path === "/rest/v1/rpc/session_verified" || path === "/rest/v1/rpc/consume_limit") return send(true);
     if (path === "/rest/v1/suppliers" && req.method === "POST") {
       calls.supplier = await read();
@@ -60,7 +118,24 @@ export async function startTestApp(base) {
         calls.lead = await read();
         return send({});
       }
-      return send([calls.lead]);
+      return send(
+        calls.lead
+          ? [calls.lead]
+          : admin
+            ? [
+                {
+                  id: "lead-1",
+                  name: "Pat",
+                  email: "pat@example.test",
+                  restaurant_name: "Test Kitchen",
+                  status: "New",
+                  city: "Chennai",
+                  outlet_count: "Growth Suite",
+                  outlet_type: "Fine Dine",
+                },
+              ]
+            : [],
+      );
     }
     if (path === "/rest/v1/rpc/activate_restaurant") {
       calls.activate = await read();
@@ -70,13 +145,24 @@ export async function startTestApp(base) {
       calls.renew = await read();
       return send("2027-01-01");
     }
+    if (path === "/rest/v1/menu_categories") {
+      if (req.method !== "POST") return send(categories);
+      const group = await read();
+      categories.push(group);
+      return send([group]);
+    }
     if (path === "/rest/v1/menu_items" && req.method === "POST") {
-      calls.menu = await read();
+      calls.menu = {stock_quantity:null,...calls.menu,...await read()};
+      return send([calls.menu]);
+    }
+    if (path === "/rest/v1/menu_items" && req.method==="PATCH" && calls.menu) {
+      Object.assign(calls.menu,await read());
       return send([calls.menu]);
     }
     if (path === "/rest/v1/menu_items")
       return send([
-        {
+        ...(calls.menu ? [calls.menu] : []),
+        ...(calls.menu?.id === "0" ? [] : [{
           id: "0",
           outlet_id: "fixture",
           price: 240,
@@ -85,7 +171,8 @@ export async function startTestApp(base) {
           available: true,
           station: "Kitchen",
           category_id: "cat-starters",
-        },
+          stock_quantity:null,
+        }]),
       ]);
     if (path === "/rest/v1/rpc/place_ticket") {
       calls.submit = await read();

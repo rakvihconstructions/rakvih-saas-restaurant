@@ -16,7 +16,10 @@ import { usePos } from "@/context/PosContext";
 import { StatCard } from "@/components/ui/StatCard";
 
 export default function OwnerDashboardPage() {
-  const { orders, menuItems, customers, currentBrandOutlet } = usePos();
+  const { orders, menuItems, customers, currentBrandOutlet, platformAnnouncements } = usePos();
+  const matchingAnnouncements = currentBrandOutlet ? platformAnnouncements.filter(({active,audience}) =>
+    active && (audience === "All Outlets" || currentBrandOutlet.plan === "Enterprise" ||
+      (currentBrandOutlet.plan === "Growth Suite" && audience === "Growth Suite & Enterprise"))) : [];
   const [range, setRange] = useState("Last 30 Days");
 
   const days=range==="Today"?1:range==="Last 7 Days"?7:30;
@@ -46,9 +49,19 @@ export default function OwnerDashboardPage() {
   return (
     <div className="space-y-6">
       {currentBrandOutlet?.status==="trial"&&<div className="flex flex-wrap items-center gap-4 rounded-2xl bg-green-50 p-4 text-sm text-green-900">
-        <strong>Set up your restaurant</strong><Link className="underline" href="/owner/menu">Add dishes</Link>
+        <strong>Set up your restaurant</strong><Link className="underline" href="/owner/menu/add">Add dishes</Link>
         <Link className="underline" href="/owner/settings">Set taxes and publish your website</Link><Link className="underline" href="/owner/staff">Invite staff</Link><Link className="underline" href="/pos">Open POS</Link>
       </div>}
+      {matchingAnnouncements.length > 0 && (
+        <section aria-label="Platform announcements" className="space-y-3">
+          {matchingAnnouncements.map(announcement => (
+            <article key={announcement.id} className="rounded-2xl border border-brand-100 bg-brand-50 p-4">
+              <h2 className="text-sm font-extrabold text-brand-800">{announcement.title}</h2>
+              <p className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-700">{announcement.body}</p>
+            </article>
+          ))}
+        </section>
+      )}
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -206,7 +219,7 @@ export default function OwnerDashboardPage() {
               <span>Top Selling Items</span>
             </h2>
             <Link
-              href="/owner/menu"
+              href="/owner/menu/list"
               className="text-xs font-extrabold text-[#1E873C] hover:underline inline-flex items-center gap-1"
             >
               View All <ArrowRight className="w-3.5 h-3.5" />

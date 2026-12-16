@@ -24,6 +24,17 @@ export function startCounter(config) {
     db
       .prepare("INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
       .run(k, JSON.stringify(v));
+  function writeTicket(catalog, write) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      write();
+      put("catalog",catalog);
+      db.exec("COMMIT");
+    } catch(error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
   const hash = (p) => {
     const salt = randomBytes(24).toString("hex");
     return salt + "." + scryptSync(p, salt, 64).toString("hex");
@@ -162,11 +173,22 @@ export function startCounter(config) {
           throw Error("Import a catalog for the assigned outlet");
         if (
           body.menuItems.some(
-            (i) => !i.id || !Number.isFinite(i.price) || i.price < 0 || i.outletId !== config.outlet,
+            (i) => !i.id || !Number.isFinite(i.price) || i.price < 0 || i.outletId !== config.outlet ||
+              (i.stockQuantity != null && (!Number.isSafeInteger(i.stockQuantity) || i.stockQuantity < 0)),
           )
         )
           throw Error("Invalid dish or price");
         if (body.tables.some((t) => !t.id || t.outletId !== config.outlet)) throw Error("Invalid table");
+        if (body.menuItems.some(i=>i.stockQuantity!=null)) {
+          const pending = tickets().filter(t=>!t.synced && t.status!=="cancelled");
+          for (const ticket of pending) for (const line of ticket.items) {
+            const item = body.menuItems.find(i=>i.id===line.menuItemId);
+            if (item?.stockQuantity!=null) {
+              if (item.stockQuantity<line.quantity) throw Error("Reconcile pending orders before replacing the catalog");
+              item.stockQuantity-=line.quantity;
+            }
+          }
+        }
         put("catalog", body);
         return reply(200, { ok: true });
       }
@@ -213,6 +235,10 @@ export function startCounter(config) {
           const m = catalog.menuItems.find((m) => m.id === i.menuItemId && m.available);
           if (!m || !Number.isInteger(i.quantity) || i.quantity < 1 || i.quantity > 100)
             throw Error("Check dish availability and quantity");
+          if (m.stockQuantity != null) {
+            if (m.stockQuantity < i.quantity) throw Error("Insufficient portions for " + m.name);
+            m.stockQuantity -= i.quantity;
+          }
           return {
             id: randomUUID(),
             menuItemId: m.id,
@@ -248,7 +274,7 @@ export function startCounter(config) {
           orderNumber: "LOCAL-" + body.requestId.slice(0, 8),
           tokenNumber: db.prepare("SELECT count(*) n FROM tickets").get().n + 1,
         };
-        db.prepare("INSERT INTO tickets(id,body) VALUES(?,?)").run(ticket.id, JSON.stringify(ticket));
+        writeTicket(catalog, () => db.prepare("INSERT INTO tickets(id,body) VALUES(?,?)").run(ticket.id, JSON.stringify(ticket)));
         return reply(200, ticket);
       }
       if (url.pathname === "/status") {
@@ -268,8 +294,12 @@ export function startCounter(config) {
           ticket.paymentStatus = "paid";
           if (ticket.type === "dine-in") ticket.status = "completed";
         } else if (body.action === "cancel") {
-          if (!owner || ticket.paymentStatus === "paid")
+          if (!owner || ticket.paymentStatus === "paid" || ticket.status === "cancelled")
             throw Error("Manager access is required to cancel an unpaid bill");
+          for (const line of ticket.items) {
+            const dish = catalog.menuItems.find(m=>m.id===line.menuItemId);
+            if (dish?.stockQuantity != null) dish.stockQuantity += line.quantity;
+          }
           ticket.status = "cancelled";
           ticket.kotStatus = "bumped";
         } else {
@@ -288,7 +318,7 @@ export function startCounter(config) {
                 : "served"
               : body.kotStatus;
         }
-        db.prepare("UPDATE tickets SET body=? WHERE id=?").run(JSON.stringify(ticket), ticket.id);
+        writeTicket(catalog, () => db.prepare("UPDATE tickets SET body=? WHERE id=?").run(JSON.stringify(ticket), ticket.id));
         return reply(200, ticket);
       }
       if (url.pathname === "/print") {

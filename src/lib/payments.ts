@@ -14,10 +14,7 @@ export function validSignature(raw: string, signature: string, key: string) {
   const mac = createHmac("sha256", key).update(raw).digest();
   return /^[0-9a-f]{64}$/.test(signature) && timingSafeEqual(mac, Buffer.from(signature, "hex"));
 }
-export function subscriptionAmount(plan: string, annualFee: number, cycle: string) {
-  const monthly: Record<string, number> = { "Core POS": 1099, "Growth Suite": 1899, Enterprise: 2999 };
-  return Math.round((cycle === "monthly" ? monthly[plan] : annualFee) * 118);
-}
+export { subscriptionAmount } from "./subscriptionFees";
 export async function paymentLink(
   keys: Keys,
   amount: number,

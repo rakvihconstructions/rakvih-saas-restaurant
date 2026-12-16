@@ -13,7 +13,6 @@ import {
   Truck,
   LayoutGrid,
   Printer,
-  Sparkles,
   Receipt,
 } from "lucide-react";
 import {
@@ -56,7 +55,6 @@ export function CinematicShowcaseSections() {
             {/* LEFT EDITORIAL CONTENT */}
             <ScrollReveal direction="right" className="lg:col-span-5 space-y-6">
               <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#0C2B1B] text-[#8CF29E] border border-[#2E9240]/35 text-xs font-extrabold shadow-soft">
-                <Sparkles className="w-3.5 h-3.5 text-[#F8C146]" />
                 Unified Desktop + Mobile Ecosystem
               </span>
 

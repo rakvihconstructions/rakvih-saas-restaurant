@@ -21,11 +21,7 @@ import { Order, OrderChannel } from "@/types/pos";
 
 const CHANNELS: ("All" | OrderChannel)[] = [
   "All",
-  "Storefront",
   "POS",
-  "QR",
-  "Swiggy",
-  "Zomato",
   "Kiosk",
 ];
 
@@ -95,7 +91,7 @@ export default function OwnerOrdersPage() {
     <div className="space-y-6">
       <PageHeader
         title="Live Orders & Web Storefront Dispatch"
-        description="Manage incoming Direct Website (Storefront), POS, QR, Kiosk, Swiggy, and Zomato orders in real time."
+        description="Manage orders entered through POS, the waiter app and the self-order kiosk."
         action={
           currentBrandOutlet && (
             <Link

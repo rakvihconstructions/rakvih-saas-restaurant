@@ -21,6 +21,8 @@ export interface MenuAddon {
 }
 
 export interface MenuCategory {
+  parentId?: string;
+  outletId?: string;
   id: string;
   name: string;
   icon: string;
@@ -33,6 +35,8 @@ export interface MenuItem {
   barcode?: string;
   name: string;
   categoryId: string;
+  subcategoryId?: string;
+  stockQuantity?: number | null;
   description: string;
   price: number;
   channelPrices: {
@@ -285,7 +289,7 @@ export interface SupportTicket {
   outletId?: string;
   outletName: string;
   subject: string;
-  category: "Billing & POS" | "Printer & Hardware" | "Swiggy/Zomato Sync" | "Inventory" | "Account & Plan";
+  category: "Website theme" | "Website logo" | "Website theme and logo" | "Billing & POS" | "Printer & Hardware" | "Swiggy/Zomato Sync" | "Inventory" | "Account & Plan";
   priority: "Low" | "Medium" | "High" | "Urgent";
   status: "Open" | "In Progress" | "Resolved";
   createdAt: string;

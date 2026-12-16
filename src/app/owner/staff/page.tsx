@@ -1,18 +1,40 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ShieldCheck, KeyRound, UserPlus, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  ShieldCheck,
+  KeyRound,
+  UserPlus,
+  CheckCircle2,
+  AlertCircle,
+  MessageCircle,
+  Copy,
+  Check,
+  Send,
+} from "lucide-react";
 import { usePos } from "@/context/PosContext";
 import { StaffMember } from "@/types/pos";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { buildWhatsAppUrl } from "@/lib/whatsapp";
 
 interface StaffAuthUser {
   id: string;
   email: string;
   full_name: string;
   role: string;
+  staff_role?: string;
   active: boolean;
   created_at?: string;
+}
+
+interface StaffSharePayload {
+  fullName: string;
+  staffRole: string;
+  email: string;
+  phone?: string;
+  loginUrl: string;
+  setupLink?: string;
+  hasPassword?: boolean;
 }
 
 export default function OwnerStaffPage() {
@@ -24,7 +46,7 @@ export default function OwnerStaffPage() {
     phone: "",
   });
 
-  // Optional Owner-Controlled Staff Portal Logins (POS / Captain / KDS / Manager)
+  // Owner-Controlled Staff Portal Logins (POS / Captain / KDS / Store Manager Sub-Admin)
   const [authUsers, setAuthUsers] = useState<StaffAuthUser[]>([]);
   const [directoryId, setDirectoryId] = useState("");
   const [authForm, setAuthForm] = useState({
@@ -32,10 +54,14 @@ export default function OwnerStaffPage() {
     staffRole: "Cashier",
     email: "",
     phone: "",
+    password: "",
   });
   const [creatingAuth, setCreatingAuth] = useState(false);
+  const [resendingId, setResendingId] = useState<string | null>(null);
   const [authMsg, setAuthMsg] = useState("");
   const [authErr, setAuthErr] = useState("");
+  const [shareCard, setShareCard] = useState<StaffSharePayload | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const loadStaffLogins = () => {
     fetch("/api/owner/staff-auth", { cache: "no-store" })
@@ -58,7 +84,7 @@ export default function OwnerStaffPage() {
       active: true,
       permissions:
         form.role === "Store Manager"
-          ? ["Menu", "Reports", "Discounts", "Day Close"]
+          ? ["Owner Sub-Admin", "Reports", "Orders", "Tables", "POS/KDS"]
           : form.role === "Cashier"
             ? ["POS Billing", "KOT", "Reprint Bill"]
             : ["Captain App", "Table Orders"],
@@ -75,6 +101,7 @@ export default function OwnerStaffPage() {
     e.preventDefault();
     setAuthErr("");
     setAuthMsg("");
+    setShareCard(null);
     setCreatingAuth(true);
 
     try {
@@ -89,14 +116,61 @@ export default function OwnerStaffPage() {
         setCreatingAuth(false);
         return;
       }
-      setAuthMsg(`Invitation sent to ${authForm.email}. They can set their password from the email link.`);
+
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      setShareCard({
+        fullName: authForm.fullName.trim(),
+        staffRole: authForm.staffRole,
+        email: authForm.email.trim().toLowerCase(),
+        phone: authForm.phone.trim(),
+        loginUrl: json.loginUrl || `${origin}/login`,
+        setupLink: json.setupLink,
+        hasPassword: Boolean(json.hasPassword),
+      });
+      setAuthMsg(
+        json.hasPassword
+          ? `Login created for ${authForm.email}. They can sign in immediately with their email and password.`
+          : `Login created for ${authForm.email}. Share their setup link below via WhatsApp.`,
+      );
       setDirectoryId("");
-      setAuthForm({ fullName: "", staffRole: "Cashier", email: "", phone: "" });
+      setAuthForm({ fullName: "", staffRole: "Cashier", email: "", phone: "", password: "" });
       loadStaffLogins();
     } catch {
       setAuthErr("Network error while creating staff login.");
     } finally {
       setCreatingAuth(false);
+    }
+  };
+
+  const handleResendLink = async (u: StaffAuthUser) => {
+    if (resendingId) return;
+    setResendingId(u.id);
+    setAuthErr("");
+    setAuthMsg("");
+    try {
+      const res = await fetch("/api/owner/staff-auth", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: u.id }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setAuthErr(json.error || "Could not generate fresh link.");
+        return;
+      }
+      const matchedDir = staff.find((s) => s.authUserId === u.id || s.id === u.id);
+      setShareCard({
+        fullName: u.full_name,
+        staffRole: json.staffRole || u.staff_role || "Staff",
+        email: json.email,
+        phone: matchedDir?.phone,
+        loginUrl: json.loginUrl,
+        setupLink: json.setupLink,
+      });
+    } catch {
+      setAuthErr("Network error while generating link.");
+    } finally {
+      setResendingId(null);
     }
   };
 
@@ -114,11 +188,39 @@ export default function OwnerStaffPage() {
     loadStaffLogins();
   };
 
+  const buildStaffShareText = (card: StaffSharePayload) => {
+    const brand = currentBrandOutlet?.brandName || "Rakvih POS";
+    const lines = [
+      `Hi ${card.fullName},`,
+      ``,
+      `Your *${card.staffRole}* login for *${brand}* is ready.`,
+      `• Login URL: ${card.loginUrl}`,
+      `• Email: ${card.email}`,
+    ];
+    if (card.setupLink) {
+      lines.push(`• Set Password Link: ${card.setupLink}`);
+    } else if (card.hasPassword) {
+      lines.push(`Use the password shared by your manager to sign in.`);
+    }
+    return lines.join("\n");
+  };
+
+  const copyShareMessage = async () => {
+    if (!shareCard) return;
+    try {
+      await navigator.clipboard.writeText(buildStaffShareText(shareCard));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setAuthErr("Clipboard unavailable. Copy the link manually.");
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Staff & Optional Terminal Logins"
-        description="As the Restaurant Owner, you control who gets login access for POS, Captain, KDS, or Store Manager — create or revoke staff logins anytime at your wish."
+        description="As the Restaurant Owner, you control who gets login access for POS, Captain, KDS, or Store Manager (sub-admin) — create or revoke staff logins anytime."
       />
 
       {/* Owner-Controlled Real Staff Auth Section */}
@@ -129,11 +231,11 @@ export default function OwnerStaffPage() {
               <ShieldCheck className="w-3.5 h-3.5" /> Owner-Controlled Security
             </span>
             <h2 className="text-base font-extrabold text-ink-950 mt-1.5">
-              Optional Staff Login Accounts (POS / Captain / KDS / Manager)
+              Staff Login Accounts (POS / Captain / KDS / Store Manager Sub-Admin)
             </h2>
             <p className="text-xs text-gray-500 mt-0.5">
-              Invite each team member by email. They choose their own password and can only open the terminals
-              assigned to their role.
+              Set an initial password or leave it blank to generate a shareable setup link you can send
+              directly on WhatsApp. Store Managers also get sub-admin access to Orders, Reports, and Tables.
             </p>
           </div>
         </div>
@@ -151,9 +253,58 @@ export default function OwnerStaffPage() {
           </div>
         )}
 
+        {shareCard && (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-extrabold text-emerald-950">
+                Share Login with {shareCard.fullName} ({shareCard.staffRole})
+              </p>
+              <button
+                type="button"
+                onClick={() => setShareCard(null)}
+                className="text-xs font-bold text-emerald-800 underline"
+              >
+                Dismiss
+              </button>
+            </div>
+            <div className="rounded-xl bg-white border border-emerald-200 p-3 text-xs font-mono break-all space-y-1 text-ink-900">
+              <p>
+                <strong>Email:</strong> {shareCard.email}
+              </p>
+              <p>
+                <strong>Login URL:</strong> {shareCard.loginUrl}
+              </p>
+              {shareCard.setupLink && (
+                <p>
+                  <strong>Setup Link:</strong> {shareCard.setupLink}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <a
+                href={buildWhatsAppUrl(shareCard.phone, buildStaffShareText(shareCard))}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1FB858] px-4 py-2 text-xs font-extrabold text-white transition"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>Send via WhatsApp</span>
+              </a>
+              <button
+                type="button"
+                onClick={copyShareMessage}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E873C] hover:bg-[#176E30] px-4 py-2 text-xs font-extrabold text-white transition"
+              >
+                {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                <span>{copied ? "Copied!" : "Copy Message"}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         <form
           onSubmit={handleCreateStaffLogin}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3"
         >
           <input
             required
@@ -168,11 +319,11 @@ export default function OwnerStaffPage() {
             className="px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white"
           >
             <option value="Cashier">Cashier (POS)</option>
-            <option>Kiosk</option>
-            <option>Display</option>
             <option value="Captain">Captain (Waiter)</option>
             <option value="Head Chef">Head Chef (KDS)</option>
-            <option value="Store Manager">Store Manager</option>
+            <option value="Store Manager">Store Manager (Sub-Admin)</option>
+            <option value="Kiosk">Kiosk</option>
+            <option value="Display">Display</option>
           </select>
           <input
             type="email"
@@ -182,6 +333,21 @@ export default function OwnerStaffPage() {
             onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
             className="px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
           />
+          <input
+            type="tel"
+            placeholder="WhatsApp Phone (optional)"
+            value={authForm.phone}
+            onChange={(e) => setAuthForm({ ...authForm, phone: e.target.value })}
+            className="px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
+          />
+          <input
+            type="password"
+            minLength={8}
+            placeholder="Password (or blank for link)"
+            value={authForm.password}
+            onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
+            className="px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm"
+          />
 
           <button
             type="submit"
@@ -189,7 +355,7 @@ export default function OwnerStaffPage() {
             className="px-4 py-2.5 rounded-xl bg-[#1E873C] hover:bg-[#176E30] text-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-1.5 shadow-brand disabled:opacity-60"
           >
             <UserPlus className="w-4 h-4" />
-            <span>{creatingAuth ? "Inviting..." : "Send invitation"}</span>
+            <span>{creatingAuth ? "Creating..." : "Create Login"}</span>
           </button>
         </form>
 
@@ -202,25 +368,36 @@ export default function OwnerStaffPage() {
               {authUsers.map((u) => (
                 <div
                   key={u.id}
-                  className="p-3.5 rounded-xl border border-gray-200 bg-gray-50/60 flex items-center justify-between gap-2"
+                  className="p-3.5 rounded-xl border border-gray-200 bg-gray-50/60 flex flex-col justify-between gap-3"
                 >
-                  <div className="min-w-0">
-                    <p className="text-xs font-extrabold text-ink-950 truncate">{u.full_name}</p>
-                    <p className="text-[11px] text-gray-500 truncate flex items-center gap-1 mt-0.5">
-                      <KeyRound className="w-3 h-3 shrink-0" />
-                      <span>{u.email}</span>
-                    </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-ink-950 truncate">{u.full_name}</p>
+                      <p className="text-[11px] text-gray-500 truncate flex items-center gap-1 mt-0.5">
+                        <KeyRound className="w-3 h-3 shrink-0" />
+                        <span>{u.email}</span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleStaffLogin(u.id, u.active)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold shrink-0 ${
+                        u.active
+                          ? "bg-emerald-50 text-emerald-700 hover:bg-red-50 hover:text-red-700"
+                          : "bg-red-50 text-red-700 hover:bg-emerald-50 hover:text-emerald-700"
+                      }`}
+                    >
+                      {u.active ? "Active" : "Revoked"}
+                    </button>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleToggleStaffLogin(u.id, u.active)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold shrink-0 ${
-                      u.active
-                        ? "bg-emerald-50 text-emerald-700 hover:bg-red-50 hover:text-red-700"
-                        : "bg-red-50 text-red-700 hover:bg-emerald-50 hover:text-emerald-700"
-                    }`}
+                    disabled={resendingId === u.id}
+                    onClick={() => handleResendLink(u)}
+                    className="w-full py-1.5 px-3 rounded-lg bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#146c35] text-[11px] font-extrabold inline-flex items-center justify-center gap-1.5 transition disabled:opacity-60"
                   >
-                    {u.active ? "Active" : "Revoked"}
+                    <Send className="w-3 h-3" />
+                    <span>{resendingId === u.id ? "Generating..." : "Resend Link (WhatsApp)"}</span>
                   </button>
                 </div>
               ))}
@@ -296,7 +473,13 @@ export default function OwnerStaffPage() {
                     className="text-xs font-bold text-green-800 underline"
                     onClick={() => {
                       setDirectoryId(s.id);
-                      setAuthForm({ fullName: s.name, staffRole: s.role, email: "", phone: s.phone || "" });
+                      setAuthForm({
+                        fullName: s.name,
+                        staffRole: s.role,
+                        email: "",
+                        phone: s.phone || "",
+                        password: "",
+                      });
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }}
                   >

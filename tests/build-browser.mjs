@@ -34,10 +34,11 @@ try {
     env,
     stdio: "inherit",
   });
-  execFileSync(process.execPath, ["tests/browser.mjs"], {
-    env: { ...process.env, TEST_BUILD: target },
-    stdio: "inherit",
-  });
+  for (const suite of ["tests/browser.mjs", "tests/admin-browser.mjs"])
+    execFileSync(process.execPath, [suite], {
+      env: { ...process.env, TEST_BUILD: target },
+      stdio: "inherit",
+    });
 } finally {
   rmSync(target, { force: true, recursive: true });
 }

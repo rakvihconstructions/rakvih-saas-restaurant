@@ -75,7 +75,7 @@ function KioskWorkspace({
   }, [step]);
 
   const filtered = menuItems.filter((m) => {
-    if (!m.available) return false;
+    if (!m.available || m.stockQuantity === 0) return false;
     if (selectedCat !== "all" && m.categoryId !== selectedCat) return false;
     if (vegOnly && m.vegType !== "veg") return false;
     return true;

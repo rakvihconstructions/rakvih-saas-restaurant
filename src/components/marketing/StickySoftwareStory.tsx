@@ -7,7 +7,7 @@ import {
   CheckCircle2,
   Receipt,
   ChefHat,
-  QrCode,
+  Package,
   BarChart3,
 } from "lucide-react";
 
@@ -27,72 +27,72 @@ const STORY_STEPS: {
   {
     num: "01",
     tag: "Counter Billing",
-    title: "3-second GST billing with instant 80mm thermal receipts.",
-    desc: "Punch dine-in, takeaway, or delivery orders in three taps with automatic CGST/SGST splits, split/merge tables, and direct ESC/POS printer support.",
+    title: "Start service with a clear counter and a ready POS.",
+    desc: "Open a dine-in or takeaway bill, find dishes quickly and keep the order together as guests add more. Calculate GST and record the payment received at your counter.",
     bullets: [
-      "Zero-lag keyboard & touch billing",
-      "Auto CGST/SGST & FSSAI footer",
-      "Existing & New Customer CRM sync",
+      "Dine-in and takeaway billing",
+      "GST calculation and printed receipts",
+      "Customer details saved through the POS",
     ],
     image:
-      "https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=1400&q=85",
-    imageAlt: "Modern restaurant dining room and open service pass",
-    metricBadge: "2.4s Avg Bill · ESC/POS Ready",
-    captionTitle: "INV #DP-4082 · Table T4 Settled",
-    captionSub: "Auto CGST/SGST split & KOT routed to kitchen",
+      "/images/hero-slide-1-pos.png",
+    imageAlt: "Restaurant POS software on counter and mobile screens",
+    metricBadge: "Counter POS",
+    captionTitle: "From first order to final receipt",
+    captionSub: "Menu, tables and billing in one workspace",
     icon: Receipt,
   },
   {
     num: "02",
-    tag: "Kitchen & Aggregators",
-    title: "Direct orders and station-wise kitchen displays.",
-    desc: "Every dine-in KOT, QR order, and aggregator ticket flows onto one color-coded kitchen display with prep countdown timers and Rider OTP handoff.",
+    tag: "Kitchen & Service",
+    title: "Keep the kitchen and floor working from the same order.",
+    desc: "Send orders from the counter or waiter app to the kitchen display. Follow preparation and ready status so your team can see what needs attention during a busy service.",
     bullets: [
-      "Auto-route Tandoor, Bar & Main Kitchen",
-      "Control availability on your direct menu",
-      "Bump to Lobby Token TV automatically",
+      "Waiter orders linked to restaurant tables",
+      "Kitchen tickets with preparation status",
+      "Ready orders on the counter token display",
     ],
     image:
-      "https://images.unsplash.com/photo-1790156591384-dbb7c31b0062?auto=format&fit=crop&w=1400&q=85",
-    imageAlt: "Commercial stainless steel restaurant kitchen with combi ovens and prep counters",
-    metricBadge: "3 Kitchen Stations Live",
-    captionTitle: "Counter #882 & Direct #109",
-    captionSub: "Publish menu availability from your restaurant dashboard",
+      "/images/hero-slide-3-dining.jpg",
+    imageAlt: "Restaurant dining and table service setting",
+    metricBadge: "Kitchen Display & Waiter App",
+    captionTitle: "Order taken. Kitchen informed.",
+    captionSub: "A shared view of the next dish to prepare",
     icon: ChefHat,
   },
   {
     num: "03",
-    tag: "Contactless Dining",
-    title: "Table QR ordering with mandatory guest capture & UPI pay.",
-    desc: "Download print-ready acrylic table QR tents directly from your admin panel. Guests scan, browse, pay via UPI, and earn loyalty points with zero app download.",
+    tag: "Stock & Preparation",
+    title: "Give every dish a recipe and every ingredient a record.",
+    desc: "Maintain ingredients, link recipes to menu items and receive purchases into stock. Record wastage and review stock movement to plan the next round of preparation.",
     bullets: [
-      "Zero commission direct table orders",
-      "Compulsory guest name & phone CRM capture",
-      "Live order status tracker on guest phone",
+      "Ingredient stock and recipe quantities",
+      "Supplier and purchase records",
+      "Stock deductions and wastage tracking",
     ],
-    image: "/images/hero-slide-3-dining.jpg",
-    imageAlt: "Oak restaurant dining table with green QR table-tent card and artisan food",
-    metricBadge: "0% Aggregator Fee",
-    captionTitle: "Table T7 · Guest QR Checkout",
-    captionSub: "Instant UPI settlement + WhatsApp digital receipt",
-    icon: QrCode,
+    image: "/images/hero-slide-2-ordering.png",
+    imageAlt: "Restaurant software workspace for managing menu and operations",
+    metricBadge: "Inventory & Purchasing",
+    captionTitle: "Prepare with a clearer stock picture",
+    captionSub: "Keep purchases, recipes and wastage together",
+    icon: Package,
   },
   {
     num: "04",
-    tag: "Owner Command Center",
-    title: "Multi-outlet live sales, recipe costing & offline sync.",
-    desc: "Watch branch-wise revenue, food-cost %, and void alerts in real time from anywhere — backed by an offline-first engine that never drops a bill.",
+    tag: "Owner Reports & Closing",
+    title: "Finish the shift with recorded sales and a closing report.",
+    desc: "Review bills, payment methods and GST from the owner dashboard. Reconcile the counter at day closing and use the Z-report to understand the sales recorded during the shift.",
     bullets: [
-      "Centralized menu & price push to 50+ outlets",
-      "1-click TallyPrime & GSTR-1 exports",
-      "Offline local billing queue with auto cloud sync",
+      "Sales and GST reports for your restaurant",
+      "Payment totals and cash reconciliation",
+      "Day closing and Z-report records",
     ],
     image:
-      "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1400&q=85",
-    imageAlt: "Multi-outlet flagship restaurant dining hall",
-    metricBadge: "+28.4% WoW · Offline Safe",
-    captionTitle: "3 Branches Synced · ₹3,49,970 Today",
-    captionSub: "Recipe inventory auto-deducted & Tally export ready",
+      "/images/hero-slide-1-pos.png",
+    imageAlt: "Restaurant management software across counter and owner devices",
+    metricBadge: "Owner Dashboard",
+    captionTitle: "A clearer view at the end of service",
+    captionSub: "Recorded sales, payment totals and closing records",
     icon: BarChart3,
   },
 ];
@@ -102,29 +102,33 @@ export function StickySoftwareStory() {
   const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
-    const observers: IntersectionObserver[] = [];
-
-    stepRefs.current.forEach((el, idx) => {
-      if (!el) return;
-      const obs = new IntersectionObserver(
-        ([entry]) => {
-          if (entry.isIntersecting) {
-            setActiveIndex(idx);
-          }
-        },
-        { rootMargin: "-38% 0px -42% 0px", threshold: 0.1 }
-      );
-      obs.observe(el);
-      observers.push(obs);
-    });
-
-    return () => observers.forEach((o) => o.disconnect());
+    let observers: IntersectionObserver[] = [];
+    const observeSteps = () => {
+      observers.forEach((observer) => observer.disconnect());
+      // Vertical percentage root margins use viewport width. Use pixels so
+      // the active band stays in the viewport on wide desktop screens too.
+      const rootMargin = `-${Math.round(window.innerHeight * 0.32)}px 0px -${Math.round(window.innerHeight * 0.4)}px 0px`;
+      observers = stepRefs.current.flatMap((element, index) => {
+        if (!element) return [];
+        const observer = new IntersectionObserver(([entry]) => {
+          if (entry.isIntersecting) setActiveIndex(index);
+        }, { rootMargin, threshold: 0.1 });
+        observer.observe(element);
+        return [observer];
+      });
+    };
+    observeSteps();
+    window.addEventListener("resize", observeSteps);
+    return () => {
+      observers.forEach((observer) => observer.disconnect());
+      window.removeEventListener("resize", observeSteps);
+    };
   }, []);
 
   const current = STORY_STEPS[activeIndex] || STORY_STEPS[0];
 
   return (
-    <section className="relative py-20 sm:py-28 bg-white border-b border-[#DCECC9]">
+    <section id="tour" className="scroll-mt-20 relative py-20 sm:py-28 bg-white border-b border-[#DCECC9]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Heading */}
         <div className="max-w-2xl mb-14">
@@ -136,7 +140,7 @@ export function StickySoftwareStory() {
             <span className="text-[#2E9240]">morning prep to closing Z-Report.</span>
           </h2>
           <p className="mt-3 text-sm sm:text-base text-[#445B4E]">
-            Scroll or select any stage to see how DinePulse unifies counter billing, kitchen displays, QR ordering, and multi-branch oversight.
+            Scroll or select a stage to explore how Rakvih Software brings counter billing, kitchen service, ingredient stock and owner reports into your restaurant workspace.
           </p>
         </div>
 
@@ -153,7 +157,17 @@ export function StickySoftwareStory() {
                     stepRefs.current[idx] = el;
                   }}
                   onClick={() => setActiveIndex(idx)}
-                  className={`cursor-pointer rounded-3xl p-6 border transition-all duration-500 ${
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setActiveIndex(idx);
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isActive}
+                  aria-label={`Explore ${step.tag}`}
+                  className={`cursor-pointer rounded-3xl p-6 border transition-all duration-500 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#247634] ${
                     isActive
                       ? "bg-[#F4FAF0] border-[#2E9240] shadow-[0_20px_50px_-18px_rgba(14,51,32,0.22)] lg:translate-x-2"
                       : "bg-white border-[#E4F0DA] opacity-75 hover:opacity-100"
@@ -244,6 +258,7 @@ export function StickySoftwareStory() {
                           : "w-2.5 bg-emerald-200/30 hover:bg-emerald-200/55"
                       }`}
                       aria-label={`View ${s.tag}`}
+                      aria-pressed={idx === activeIndex}
                     />
                   ))}
                 </div>
@@ -260,7 +275,7 @@ export function StickySoftwareStory() {
                     <div
                       key={step.num}
                       aria-hidden={!isCurrent}
-                      className={`absolute inset-0 transition-all duration-700 ease-out ${
+                      className={`absolute inset-0 transition-all duration-700 ease-out motion-reduce:transition-none ${
                         isCurrent
                           ? "opacity-100 scale-100 z-10"
                           : "opacity-0 scale-105 z-0 pointer-events-none"
@@ -270,7 +285,7 @@ export function StickySoftwareStory() {
                         src={step.image}
                         alt={step.imageAlt}
                         className={`w-full h-full object-cover ${
-                          isCurrent ? "animate-ken-burns" : ""
+                          isCurrent ? "animate-ken-burns motion-reduce:animate-none" : ""
                         }`}
                       />
                       <div
@@ -292,7 +307,7 @@ export function StickySoftwareStory() {
                 {/* Bottom Glass Caption Card */}
                 <div
                   key={`story-caption-${current.num}`}
-                  className="absolute inset-x-4 bottom-4 z-20 rounded-2xl bg-[#071D12]/90 backdrop-blur-xl border border-emerald-300/25 p-4 shadow-elevated flex items-center justify-between gap-4 animate-fade-up"
+                  className="absolute inset-x-4 bottom-4 z-20 rounded-2xl bg-[#071D12]/90 backdrop-blur-xl border border-emerald-300/25 p-4 shadow-elevated flex items-center justify-between gap-4 animate-fade-up motion-reduce:animate-none motion-reduce:opacity-100"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-xl bg-emerald-400/15 border border-emerald-300/25 text-[#7CE88F] flex items-center justify-center shrink-0">
@@ -311,7 +326,7 @@ export function StickySoftwareStory() {
                     href="/contact"
                     className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#7CE88F] to-[#43C45B] text-[#072013] text-xs font-extrabold shadow-brand hover:brightness-105 transition"
                   >
-                    Book Demo <ArrowRight className="w-3.5 h-3.5" />
+                    Contact us <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
               </div>
@@ -319,13 +334,13 @@ export function StickySoftwareStory() {
               {/* Bottom Action Bar */}
               <div className="flex items-center justify-between px-2 pt-1">
                 <p className="text-xs font-semibold text-emerald-100/75">
-                  See every module tailored to your restaurant format in a live walkthrough
+                  Explore the tools that fit your restaurant and team.
                 </p>
                 <Link
-                  href="/contact"
+                  href="/pricing"
                   className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#F8C146] hover:text-[#FDE047] transition"
                 >
-                  <span>Request Trial</span>
+                  <span>View plans</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>

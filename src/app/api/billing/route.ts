@@ -1,6 +1,6 @@
 import { verifiedUser } from "@/lib/supabase/server";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
-import { gateway, paymentLink, subscriptionAmount } from "@/lib/payments";
+import { subscriptionAmount } from "@/lib/payments";
 import { validPost, limited } from "@/lib/security";
 export async function POST(req: Request) {
   const fail = (error: string, status = 403) => Response.json({ error }, { status });
@@ -27,6 +27,8 @@ export async function POST(req: Request) {
   const cycle = body.cycle === "monthly" ? "monthly" : body.cycle === "annual" ? "annual" : b.billing_cycle;
   const amount = subscriptionAmount(b.plan, b.annual_fee, cycle);
   if (p.role === "super_admin" && body.manual) {
+    if (body.expectedAmount !== undefined && (body.expectedAmount !== amount || cycle !== b.billing_cycle))
+      return fail("The subscription amount or cycle changed. Refresh and review it again.", 409);
     if (!body.reference?.trim() || body.reference.trim().length < 5)
       return fail("Enter the verified payment reference.", 400);
     const { error, data } = await db.rpc("record_renewal", {
@@ -38,20 +40,5 @@ export async function POST(req: Request) {
     if (error) return fail("Unable to record this payment reference", 409);
     return Response.json({ validUntil: data });
   }
-  const keys = gateway();
-  if (!keys) return fail("Online renewal is unavailable. Please contact billing.", 503);
-  if (await limited(req, "renew:" + user.id)) return fail("Please try later", 429);
-  try {
-    return Response.json({
-      url: await paymentLink(
-        keys,
-        amount,
-        b.brand_name + " • " + cycle,
-        { outlet: b.id, cycle, kind: "subscription" },
-        "/portal",
-      ),
-    });
-  } catch {
-    return fail("Unable to start payment", 502);
-  }
+  return fail("Please contact the platform team to arrange your subscription payment.",503);
 }

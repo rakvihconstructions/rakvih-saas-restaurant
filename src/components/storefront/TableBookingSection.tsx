@@ -5,7 +5,6 @@ import {
   Calendar,
   Clock,
   Users,
-  Sparkles,
   CheckCircle2,
   Armchair,
   Copy,
@@ -277,7 +276,6 @@ export function TableBookingSection({
 
           <div className="space-y-2 text-xs text-gray-200">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#FDE047] shrink-0" />
               <span>Zero booking fee · Hold time 15 mins</span>
             </div>
             <div className="flex items-center gap-2">

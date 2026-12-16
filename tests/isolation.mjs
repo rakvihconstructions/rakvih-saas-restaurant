@@ -18,6 +18,24 @@ await run(sql);
 await run(sql);
 await run(readFileSync("supabase/migrations/20261215_restaurant_operations.sql","utf8"));
 await run(readFileSync("supabase/migrations/20261215_restaurant_operations.sql","utf8"));
+await run(readFileSync("supabase/migrations/20261215_customer_records_only.sql","utf8"));
+await run(readFileSync("supabase/migrations/20261215_customer_records_only.sql","utf8"));
+// Exercise the storage policy branch using a minimal Supabase Storage schema.
+await run(`create schema storage;
+  create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+  create table storage.objects(bucket_id text,name text);
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to authenticated;
+  grant insert on storage.objects to authenticated;`);
+const hierarchy = readFileSync("supabase/migrations/20261216_menu_hierarchy.sql", "utf8");
+await run(hierarchy);
+await run(hierarchy);
+const menuStock = readFileSync("supabase/migrations/20261216_menu_stock.sql", "utf8");
+await run(menuStock);
+await run(menuStock);
+const workspace = readFileSync("supabase/migrations/20261217_owner_workspace.sql", "utf8");
+await run(workspace);
+await run(workspace);
 await run(readFileSync("supabase/seed.sql", "utf8"));
 const uid = "00000000-0000-0000-0000-000000000001";
 const rows = async (s) => (await db.query(s)).rows;
@@ -42,9 +60,43 @@ await denied("select record_renewal('bo-1','abcde',1,'annual')");
 await denied("select * from storefront_accounts");
 await denied("insert into dining_tables(outlet_id,table_number) values ('bo-2','T2')");
 assert.deepEqual(await rows("select * from menu_items where outlet_id='bo-2'"), []);
-await run(
-  "update brand_outlets set website_config='{\"template\":\"royal-dine\"}'; reset role; update user_profiles set role='staff',staff_role='Cashier';set role authenticated",
-);
+await run(`reset role;
+  insert into menu_categories(id,name,outlet_id) values ('foreign-cat','Drinks','bo-2');
+  set role authenticated;
+  insert into menu_categories(id,name,outlet_id) values ('local-cat','Drinks','bo-1');
+  insert into menu_categories(id,name,outlet_id,parent_id) values ('juice','Juices','bo-1','local-cat');
+  insert into menu_items(id,name,outlet_id,category_id,subcategory_id,price)
+    values ('sample-juice','Orange','bo-1','local-cat','juice',95.50);
+  insert into storage.objects values ('menu-photos','bo-1/orange.png');`);
+assert.deepEqual(await rows("select id from menu_categories where id='foreign-cat'"), []);
+assert.deepEqual(await rows("select subcategory_id from menu_items where id='sample-juice'"), [{subcategory_id:'juice'}]);
+await denied("insert into storage.objects values ('menu-photos','bo-2/test.png')");
+await denied("insert into menu_categories(id,name,outlet_id) values ('bad','Test','bo-2')");
+await assert.rejects(db.query("insert into menu_categories(id,name,outlet_id) values ('dup',' drinks ','bo-1')"), /duplicate key/);
+for (const parent of ['foreign-cat','juice']) {
+  await assert.rejects(db.query(`insert into menu_categories(id,name,outlet_id,parent_id) values ('bad','Test','bo-1','${parent}')`), /Invalid parent/);
+}
+await assert.rejects(db.query("update menu_items set category_id='cat-mains' where id='sample-juice'"), /Invalid dish subcategory/);
+await assert.rejects(db.query("update menu_items set category_id='foreign-cat',subcategory_id=null where id='sample-juice'"), /Invalid dish category/);
+await run("update menu_items set category_id='cat-mains',subcategory_id=null where id='sample-juice';delete from menu_items where id='sample-juice'");
+await denied(`update brand_outlets set website_config='{"template":"royal-dine"}'`);
+await denied(`update brand_outlets set website_config='{"logoUrl":"https://bad.example/test.png"}'`);
+await denied("update brand_outlets set theme='amber'");
+await run(`insert into support_tickets(id,outlet_id,outlet_name,subject,category,messages)
+ values ('brand-test','bo-1','Test','Update website','Website theme and logo','[{"text":"New design and logo"}]')`);
+const applyBrand = "select apply_brand_request('brand-test','minimal-cafe','https://example.org/logo.png')";
+await assert.rejects(db.query(applyBrand),/Super admin required/);
+await run("reset role;update user_profiles set role='super_admin';set role authenticated");
+await run(applyBrand);
+await assert.rejects(db.query(applyBrand),/no rows/);
+await run("reset role;update user_profiles set role='owner';set role authenticated;update brand_outlets set website_config='{\"published\":true}'");
+const brand = (await rows("select website_config from brand_outlets"))[0].website_config;
+assert.equal(brand.template,"minimal-cafe");
+assert.equal(brand.logoUrl,"https://example.org/logo.png");
+await run("reset role; update user_profiles set role='staff',staff_role='Cashier';set role authenticated");
+await denied("insert into menu_categories(id,name,outlet_id) values ('staff-cat','Test','bo-1')");
+await denied("insert into storage.objects values ('menu-photos','bo-1/staff.png')");
+assert.deepEqual(await rows("select id from menu_categories where id='juice'"), [{id:'juice'}]);
 assert.deepEqual(await rows("update brand_outlets set theme='amber' returning *"), []);
 assert.deepEqual(await rows("select * from staff_members"), []);
 await run(
@@ -170,8 +222,8 @@ const settle = `select settle_ticket('${first}','Cash',0,300)`;
 await assert.rejects(db.query(settle.replace(",300)", ",100)")), /no rows/);
 await run(settle);
 await assert.rejects(db.query(settle), /no rows/);
-assert.deepEqual(await rows("select visits,total_spent from customers"), [
-  { visits: 1, total_spent: "315.00" },
+assert.deepEqual(await rows("select visits,total_spent,loyalty_points from customers"), [
+  { visits: 1, total_spent: "315.00", loyalty_points: 0 },
 ]);
 assert.equal((await rows("select * from dining_tables where active_order_id is not null")).length, 0);
 
@@ -208,6 +260,7 @@ const dish = (await rows("select id from menu_items"))[0].id;
 await run(
   "insert into menu_recipes values ('" + outlet + "','" + dish + "','ingredient-local',2);reset role",
 );
+await run(`update menu_items set available=true,stock_quantity=3 where id='${dish}'`);
 const recipeTicket = {
   outlet_id: outlet,
   request_id: crypto.randomUUID(),
@@ -272,10 +325,15 @@ await run("reset role");
 const beforeStock = Number(
   (await rows("select current_stock from inventory_items where id='ingredient-local'"))[0].current_stock,
 );
+const portions = async () => (await rows(`select stock_quantity from menu_items where id='${dish}'`))[0].stock_quantity;
+assert.equal(await portions(),2);
+await db.query("select id from place_ticket($1,$2)",[JSON.stringify(recipeTicket),JSON.stringify(lines)]);
+assert.equal(await portions(),2);
 const cancelTicket = { ...recipeTicket, request_id: crypto.randomUUID() };
 const [cancelled] = (
   await db.query("select id from place_ticket($1,$2)", [JSON.stringify(cancelTicket), JSON.stringify(lines)])
 ).rows;
+assert.equal(await portions(),1);
 await run("set role authenticated;update orders set status='cancelled' where id='" + cancelled.id + "'");
 assert.equal(
   Number(
@@ -284,6 +342,18 @@ assert.equal(
   beforeStock,
 );
 await run("reset role");
+assert.equal(await portions(),2);
+const orderPortions = (quantity) => db.query("select id from place_ticket($1,$2)", [
+  JSON.stringify({...recipeTicket,request_id:crypto.randomUUID()}),
+  JSON.stringify([{...lines[0],quantity}])
+]);
+await assert.rejects(orderPortions(3), /Insufficient menu stock/);
+assert.equal(await portions(),2);
+await run(`update menu_items set available=false where id='${dish}'`);
+await assert.rejects(orderPortions(1), /Dish disabled/);
+await run(`update menu_items set available=true,stock_quantity=0 where id='${dish}'`);
+await assert.rejects(orderPortions(1), /Insufficient menu stock/);
+await run(`update menu_items set stock_quantity=1000 where id='${dish}'`);
 await assert.rejects(
   db.query("select id from place_ticket($1,$2)", [
     JSON.stringify({ ...recipeTicket, request_id: crypto.randomUUID() }),
@@ -291,6 +361,7 @@ await assert.rejects(
   ]),
   /Insufficient ingredient stock/,
 );
+assert.equal(await portions(),1000);
 assert.equal(
   Number(
     (await rows("select current_stock from inventory_items where id='ingredient-local'"))[0].current_stock,
@@ -306,6 +377,7 @@ const booking =
   tomorrow +
   "','8:00 PM','Any')";
 await run(booking);
+await assert.rejects(db.query("delete from dining_tables where id in (select assigned_table_id from table_reservations)"),/reservation/);
 await run(
   "update dining_tables set seats=1 where id<>(select assigned_table_id from table_reservations limit 1)",
 );

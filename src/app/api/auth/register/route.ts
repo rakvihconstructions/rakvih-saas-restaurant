@@ -1,5 +1,4 @@
 import { validPost, limited } from "@/lib/security";
-import { provision } from "@/lib/provision";
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
@@ -32,7 +31,7 @@ export async function POST(request: Request) {
       [email, phone, ownerName, brandName, city, outlets, outletType].some((t) => t.length > 150)
     ) {
       return NextResponse.json(
-        { error: "Please fill in your name, restaurant name, phone number, and work email." },
+        { error: "Please fill in your name, restaurant name, WhatsApp/phone number, and email." },
         { status: 400 },
       );
     }
@@ -54,19 +53,12 @@ export async function POST(request: Request) {
     });
 
     if (insertErr) {
-      return NextResponse.json({ error: "Could not save the request." }, { status: 500 });
+      return NextResponse.json({ error: "Could not save your demo request." }, { status: 500 });
     }
 
-    if (process.env.AUTO_APPROVE_TRIALS === "true") {
-      try {
-        await provision(leadId);
-      } catch {
-        console.warn("Trial requires manual follow-up", leadId);
-      }
-    }
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, leadId });
   } catch (err) {
     console.error("[/api/auth/register]", err);
-    return NextResponse.json({ error: "Could not submit trial request." }, { status: 500 });
+    return NextResponse.json({ error: "Could not submit demo request." }, { status: 500 });
   }
 }

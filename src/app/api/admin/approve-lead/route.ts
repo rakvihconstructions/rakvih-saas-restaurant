@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { provision } from "@/lib/provision";
+
 export async function POST(request: Request) {
   try {
     const serverClient = await createSupabaseServerClient();
@@ -26,18 +27,26 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
+    const cycle = body.cycle === "monthly" ? "monthly" : "annual";
+    const paymentRef = typeof body.paymentRef === "string" ? body.paymentRef.trim() : "";
+
     if (body.direct === true) {
       const email = String(body.ownerEmail || "")
           .toLowerCase()
           .trim(),
-        slug = String(body.slug || "").trim();
+        slug = String(body.slug || "").trim(),
+        ownerName = String(body.ownerName || body.brandName || "").trim(),
+        phone = String(body.phone || "").trim();
       if (
         !/^[a-z0-9-]{1,80}$/.test(slug) ||
         !/^\S+@\S+\.\S+$/.test(email) ||
         !body.brandName ||
-        !body.outletName
+        !body.outletName ||
+        !ownerName
       )
-        throw Error("Check restaurant details and email");
+        throw Error("Check restaurant details, owner name, and email");
+      if (phone && phone.replace(/\D/g, "").length < 10)
+        throw Error("Enter a valid 10-digit WhatsApp / phone number");
       const { data: taken } = await admin.from("brand_outlets").select("id").eq("slug", slug).maybeSingle();
       if (taken) throw Error("That website address is in use.");
       const id = crypto.randomUUID();
@@ -46,20 +55,34 @@ export async function POST(request: Request) {
         .insert({
           id,
           email,
-          name: body.brandName,
+          name: ownerName,
           restaurant_name: body.brandName,
-          phone: "",
+          phone,
           city: body.city || "India",
-          outlet_count: body.plan + " · annual",
+          outlet_count: `${body.plan} · ${cycle}`,
           outlet_type: body.outletType || "Fine Dine",
         });
       if (error) throw Error("Could not create restaurant request");
-      return NextResponse.json(await provision(id, body.plan, { slug, branch: body.outletName }));
+      return NextResponse.json(
+        await provision(id, body.plan, {
+          slug,
+          branch: body.outletName,
+          cycle,
+          paymentRef,
+          extraAddons: Array.isArray(body.addons) ? body.addons : undefined,
+        }),
+      );
     }
-    return NextResponse.json(await provision(String(body.leadId), String(body.plan)));
+
+    return NextResponse.json(
+      await provision(String(body.leadId), String(body.plan), {
+        cycle,
+        paymentRef,
+      }),
+    );
   } catch (err) {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Approval failed" },
+      { error: err instanceof Error ? err.message : "Activation failed" },
       { status: 400 },
     );
   }

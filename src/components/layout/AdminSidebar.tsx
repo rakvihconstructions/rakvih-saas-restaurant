@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, X, LogOut, Search, Bell, Crown, ChevronDown } from "lucide-react";
 import { BrandLogo } from "@/components/ui/BrandLogo";
+import { PlatformLogo } from "@/components/ui/PlatformLogo";
 import { usePos } from "@/context/PosContext";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 
@@ -13,6 +14,7 @@ export interface SidebarNavItem {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   badge?: string | number;
+  links?: { label: string; href: string }[];
 }
 
 export interface SidebarNavGroup {
@@ -21,6 +23,8 @@ export interface SidebarNavGroup {
 }
 
 interface AdminSidebarProps {
+  platformBrand?: boolean;
+  restaurantLogo?: string;
   brandTitle: string;
   brandSubtitle: string;
   groups: SidebarNavGroup[];
@@ -32,6 +36,8 @@ interface AdminSidebarProps {
 }
 
 export function AdminSidebar({
+  platformBrand = false,
+  restaurantLogo,
   brandTitle,
   brandSubtitle,
   groups,
@@ -44,6 +50,11 @@ export function AdminSidebar({
   const pathname = usePathname();
   const router = useRouter();
   const { authProfile, outletAccess } = usePos();
+  const [expanded, setExpanded] = useState<string | null>(null);
+  React.useEffect(() => {
+    const section = groups.flatMap(group => group.items).find(item => item.links?.some(link => link.href === pathname));
+    if (section) setExpanded(section.href);
+  }, [pathname]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -80,25 +91,30 @@ export function AdminSidebar({
         }}
       />
 
-      {/* Brand Header (Stacked layout so Rakvih Software logo & console title are both 100% visible) */}
-      <div className="px-4 py-3.5 border-b border-[#EDF5E8] shrink-0 relative z-10 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <BrandLogo variant="light" size="sm" subtitle="Restaurant SaaS OS" />
-          <button
-            onClick={() => setMobileOpen(false)}
-            className="lg:hidden p-1.5 rounded-xl text-[#4B6355] hover:bg-[#ECF9E6] shrink-0"
-            aria-label="Close sidebar"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-        <div className="px-2.5 py-1.5 rounded-xl bg-[#F4FBF0] border border-[#E2F0DA] leading-tight">
-          <p className="text-xs font-extrabold text-[#16212E] truncate">{brandTitle}</p>
-          {brandSubtitle && (
-            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#2E9240] truncate mt-0.5">
-              {brandSubtitle}
-            </p>
+      <div className="relative z-10 shrink-0 border-b border-[#EDF5E8] p-3">
+        <div className={platformBrand ? "admin-brand-surface relative rounded-2xl py-3" : "space-y-2"}>
+          {platformBrand ? (
+            <Link href="/super-admin" onClick={()=>setMobileOpen(false)}
+              className="flex flex-col items-center gap-2 pr-7 lg:pr-0">
+              <PlatformLogo compact />
+              <span className="border-t border-white/15 pt-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#c3efa9]">{brandSubtitle}</span>
+            </Link>
+          ) : (
+            <>
+              {!restaurantLogo && <BrandLogo variant="light" size="sm" subtitle="Restaurant SaaS OS" />}
+              <div className="flex items-center gap-3 rounded-xl border border-[#E2F0DA] bg-[#F4FBF0] p-2.5 leading-tight pr-9 lg:pr-2">
+                {restaurantLogo && <img className="size-14 shrink-0 rounded-xl bg-white object-contain p-1 shadow-sm" src={restaurantLogo} alt="" />}
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold text-[#16212E] break-words">{brandTitle}</p>
+                  <p className="mt-1 text-[10px] font-extrabold uppercase tracking-wider text-[#2E9240] break-words">{brandSubtitle}</p>
+                </div>
+              </div>
+            </>
           )}
+          <button onClick={()=>setMobileOpen(false)} aria-label="Close sidebar"
+            className={`absolute rounded-full p-2 lg:hidden ${platformBrand?"top-1 right-1 bg-white/10 text-white":"top-3 right-3 text-[#4B6355]"}`}>
+            <X size={18}/>
+          </button>
         </div>
       </div>
 
@@ -121,6 +137,28 @@ export function AdminSidebar({
                 const Icon = item.icon;
                 const isRoot = item.href === "/super-admin" || item.href === "/owner";
                 const active = isRoot ? pathname === item.href : pathname.startsWith(item.href);
+                if (item.links) {
+                  const open = expanded === item.href;
+                  return (
+                    <div key={item.href}>
+                      <button type="button" aria-expanded={open}
+                        onClick={() => setExpanded(open ? null : item.href)}
+                        className={`flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-bold transition ${active || open ? "bg-[#ecf9e6] text-[#196630]" : "text-[#4A5C52] hover:bg-[#F5FBF1]"}`}>
+                        <Icon className="size-4" />{item.label}
+                        <ChevronDown className={`ml-auto size-4 motion-safe:transition-transform ${open ? "rotate-180" : ""}`} />
+                      </button>
+                      {open && <div className="ml-5 mt-1 border-l border-green-900/15 pl-2">
+                        {item.links.map(link => (
+                          <Link href={link.href} key={link.href} onClick={() => setMobileOpen(false)}
+                            aria-current={pathname === link.href ? "page" : undefined}
+                            className="flex min-h-11 items-center rounded-xl px-3 text-[13px] font-bold text-[#506454] hover:bg-green-50 aria-[current=page]:bg-[#103d2b] aria-[current=page]:text-white">
+                            {link.label}
+                          </Link>
+                        ))}
+                      </div>}
+                    </div>
+                  );
+                }
                 return (
                   <Link
                     key={item.href}
@@ -250,7 +288,7 @@ export function AdminSidebar({
               <Menu className="w-5 h-5" />
             </button>
 
-            <div className="relative flex-1 max-w-md hidden sm:block">
+            <div className={`relative flex-1 max-w-md hidden ${platformBrand || restaurantLogo ? "lg:block" : "sm:block"}`}>
               <Search className="w-4 h-4 text-[#8AA092] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -259,9 +297,16 @@ export function AdminSidebar({
               />
             </div>
 
-            <span className="sm:hidden text-sm font-extrabold text-[#16212E] truncate">
-              {brandTitle}
-            </span>
+            {platformBrand ? (
+              <Link href="/super-admin" className="admin-brand-surface flex min-w-0 items-center justify-center rounded-xl px-3 py-1 lg:hidden">
+                <PlatformLogo compact />
+              </Link>
+            ) : (
+              <div className={`flex min-w-0 items-center gap-2 ${restaurantLogo?"lg:hidden":"sm:hidden"}`}>
+                {restaurantLogo && <img src={restaurantLogo} className="size-9 shrink-0 rounded-lg bg-white object-contain" alt={brandTitle}/>}
+                <span className="truncate text-sm font-extrabold text-[#16212E]">{brandTitle}</span>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">

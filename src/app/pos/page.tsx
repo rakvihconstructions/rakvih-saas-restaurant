@@ -19,7 +19,6 @@ import {
   CheckCircle2,
   X,
   FileText,
-  Sparkles,
   Home,
   LayoutGrid,
   ChevronRight,
@@ -105,7 +104,6 @@ function PosBillingWorkspace({
 
   // Customers & Order History tab state
   const [customerSearch, setCustomerSearch] = useState("");
-  const [tierFilter, setTierFilter] = useState<"All" | "Platinum" | "Gold" | "Silver">("All");
   const [historyCustomerId, setHistoryCustomerId] = useState<string>(customers[0]?.id || "");
 
   const [discountPercent, setDiscountPercent] = useState<number>(0);
@@ -148,7 +146,6 @@ function PosBillingWorkspace({
   };
 
   const filteredCustomers = customers.filter((c) => {
-    if (tierFilter !== "All" && c.tier !== tierFilter) return false;
     const q = customerSearch.toLowerCase().trim();
     if (!q) return true;
     return c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q);
@@ -165,7 +162,7 @@ function PosBillingWorkspace({
   const activeTableOrder=pendingId?pendingBills.find(o=>o.id===pendingId):orderType==="dine-in"?orders.find(o=>o.id===selectedTable?.activeOrderId):undefined;
 
   const filteredMenu = menuItems.filter((m) => {
-    if (!m.available) return false;
+    if (!m.available || m.stockQuantity === 0) return false;
     if (selectedCategory !== "all" && m.categoryId !== selectedCategory) return false;
     if (vegOnly && m.vegType !== "veg") return false;
     if (search && !m.name.toLowerCase().includes(search.toLowerCase())) return false;
@@ -312,7 +309,7 @@ function PosBillingWorkspace({
         setCustomerName("");
         setCustomerPhone("");
       }
-      showToast(created.offlineQueued?"Queued offline":`Settled via ${paymentMode} & synced to CRM + thermal bill!`);
+      showToast(created.offlineQueued?"Queued offline":`Settled via ${paymentMode} and saved!`);
     } else if (activeTableOrder) {
       const settled=await settleOrder(activeTableOrder.id,paymentMode,discountAmount);
       if(!settled)return;
@@ -400,7 +397,7 @@ function PosBillingWorkspace({
                 const q = search.trim().toLowerCase();
                 const idx = menuItems.findIndex(
                   (m, i) =>
-                    getItemSku(m, i).toLowerCase() === q || m.id.toLowerCase() === q
+                    m.available && m.stockQuantity !== 0 && (getItemSku(m, i).toLowerCase() === q || m.id.toLowerCase() === q)
                 );
                 if (idx >= 0) {
                   e.preventDefault();
@@ -497,22 +494,6 @@ function PosBillingWorkspace({
               />
             </div>
 
-            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-              {(["All", "Platinum", "Gold", "Silver"] as const).map((tier) => (
-                <button
-                  key={tier}
-                  onClick={() => setTierFilter(tier)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold transition ${
-                    tierFilter === tier
-                      ? "bg-[#CFC5FF] text-[#2B1D73]"
-                      : "bg-[#F4F7EF] text-slate-600 hover:bg-[#ECF9E6]"
-                  }`}
-                >
-                  {tier}
-                </button>
-              ))}
-            </div>
-
             <div className="space-y-2 max-h-[62vh] overflow-y-auto pr-1">
               {filteredCustomers.map((c) => {
                 const isSelected = activeHistoryCustomer?.id === c.id;
@@ -530,15 +511,13 @@ function PosBillingWorkspace({
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="text-sm font-extrabold text-[#16212E] truncate">{c.name}</p>
-                        <span className="px-2 py-0.5 rounded-full bg-[#FFF4D6] text-[#92400E] text-[10px] font-extrabold shrink-0">
-                          {c.tier}
-                        </span>
+
                       </div>
                       <p className="text-xs text-[#64748B] flex items-center gap-1 mt-0.5">
                         <Phone className="w-3 h-3 text-[#2E9240]" /> {c.phone}
                       </p>
                       <p className="text-[11px] text-[#5A6B62] mt-1 font-semibold">
-                        {c.visits} Visits · {c.loyaltyPoints} pts · {billCount} Live Bill{billCount === 1 ? "" : "s"}
+                        {billCount} Bill{billCount === 1 ? "" : "s"}
                       </p>
                     </div>
                     <div className="text-right shrink-0">
@@ -563,9 +542,7 @@ function PosBillingWorkspace({
                       <h3 className="text-xl font-extrabold text-[#16212E]">
                         {activeHistoryCustomer.name}
                       </h3>
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#FFF4D6] text-[#92400E] text-xs font-extrabold">
-                        {activeHistoryCustomer.tier}
-                      </span>
+
                     </div>
                     <p className="text-xs text-[#64748B] mt-0.5">
                       {activeHistoryCustomer.phone}
@@ -600,12 +577,7 @@ function PosBillingWorkspace({
                       ₹{activeHistoryCustomer.totalSpent.toLocaleString("en-IN")}
                     </p>
                   </div>
-                  <div className="p-3.5 rounded-2xl bg-[#F3EEFF] border border-[#DFD2FF] text-center">
-                    <p className="text-[10px] font-bold uppercase text-[#5B3EE8]">Loyalty Points</p>
-                    <p className="text-xl font-extrabold text-[#5B3EE8] mt-0.5">
-                      {activeHistoryCustomer.loyaltyPoints}
-                    </p>
-                  </div>
+
                 </div>
 
                 <div className="space-y-3">
@@ -801,14 +773,14 @@ function PosBillingWorkspace({
                       <span>All</span>
                       {selectedCategory === "all" && (
                         <span className="px-1.5 py-0.5 rounded-full bg-white text-[10px] text-[#2B1D73]">
-                          {menuItems.filter((m) => m.available).length}
+                          {menuItems.filter((m) => m.available && m.stockQuantity !== 0).length}
                         </span>
                       )}
                     </button>
                     {categories.map((cat) => {
                       const active = selectedCategory === cat.id;
                       const catCount = menuItems.filter(
-                        (m) => m.available && m.categoryId === cat.id
+                        (m) => m.available && m.stockQuantity !== 0 && m.categoryId === cat.id
                       ).length;
                       return (
                         <button
@@ -1046,7 +1018,7 @@ function PosBillingWorkspace({
                     {selectedCustomerRecord && (
                       <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-white/80 border border-white text-[11px]">
                         <span className="font-bold text-[#1E873C] inline-flex items-center gap-1">
-                          <Award className="w-3.5 h-3.5" /> {selectedCustomerRecord.loyaltyPoints} pts ·{" "}
+
                           {selectedCustomerRecord.tier}
                         </span>
                         <button

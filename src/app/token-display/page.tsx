@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { mapOrder } from "@/lib/supabase/queries";
-import { Volume2, VolumeX, Clock, Sparkles } from "lucide-react";
+import { Volume2, VolumeX, Clock } from "lucide-react";
 import { AppTopbar } from "@/components/layout/AppTopbar";
 import { DevicePairingGate, PairedOutletBadge } from "@/components/auth/DevicePairingGate";
 import { PlanGate } from "@/components/auth/PlanGate";
@@ -132,7 +132,6 @@ function TokenDisplayWorkspace({
         <section className="lg:col-span-6 rounded-3xl bg-emerald-500/10 border border-emerald-500/30 p-5 sm:p-6 flex flex-col">
           <div className="flex items-center justify-between pb-4 mb-5 border-b border-emerald-500/20">
             <div className="flex items-center gap-2.5">
-              <Sparkles className="w-6 h-6 text-emerald-400" />
               <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-emerald-300">
                 READY FOR PICKUP
               </h2>

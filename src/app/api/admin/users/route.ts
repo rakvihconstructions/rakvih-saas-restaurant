@@ -1,3 +1,4 @@
+import { validPost } from "@/lib/security";
 import { verifiedUser } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
@@ -42,7 +43,10 @@ export async function PATCH(request: Request) {
   const ctx = await requireSuperAdmin();
   if (!ctx) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  const body = await request.json();
+  if (!validPost(request)) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  const body = await request.json().catch(() => null);
+  if (typeof body?.active !== "boolean" || typeof body?.userId !== "string")
+    return NextResponse.json({ error: "Invalid access change" }, { status: 400 });
   const userId = String(body.userId || "");
   const active = Boolean(body.active);
   if (!userId || userId === ctx.callerId) {
@@ -52,8 +56,14 @@ export async function PATCH(request: Request) {
     );
   }
 
-  const { error } = await ctx.admin.from("user_profiles").update({ active }).eq("id", userId);
+  const { data, error } = await ctx.admin
+    .from("user_profiles")
+    .update({ active })
+    .eq("id", userId)
+    .select("id")
+    .maybeSingle();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!data) return NextResponse.json({ error: "Account not found" }, { status: 404 });
   return NextResponse.json({ ok: true });
 }

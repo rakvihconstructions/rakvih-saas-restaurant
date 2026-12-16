@@ -48,7 +48,7 @@ export const MODULE_META: Record<PlanModuleId, ModuleEntitlementMeta> = {
   token: {
     id: "token",
     title: "Token Display TV",
-    description: "Live counter token board and Swiggy/Zomato rider OTP dispatch screen.",
+    description: "Live counter token board for preparing and ready restaurant orders.",
     requiredAddon: "Token Display",
     requiredPlanLabel: "Growth Suite or Token Display Add-On",
     includedPlans: ["Growth Suite", "Enterprise"],
@@ -72,17 +72,17 @@ export const MODULE_META: Record<PlanModuleId, ModuleEntitlementMeta> = {
   qr: {
     id: "qr",
     title: "QR Table Ordering",
-    description: "Contactless dine-in QR menu with direct KOT, waiter call, and UPI pay.",
+    description: "Scan a table code and send a dine-in order to the kitchen.",
     requiredAddon: "QR Ordering",
     requiredPlanLabel: "Growth Suite or QR Ordering Add-On",
     includedPlans: ["Growth Suite", "Enterprise"],
   },
   storefront: {
     id: "storefront",
-    title: "Branded Website, Direct Ordering & Table Booking",
-    description: "Zero-commission restaurant website with online ordering, customer accounts, and live table booking.",
+    title: "Restaurant Website",
+    description: "A restaurant website with menu, story and contact information.",
     requiredAddon: "Online Storefront",
-    requiredPlanLabel: "Growth Suite or Online Storefront Add-On",
+    requiredPlanLabel: "Growth Suite or Restaurant Website Add-On",
     includedPlans: ["Growth Suite", "Enterprise"],
   },
   inventory: {
@@ -103,7 +103,7 @@ export const MODULE_META: Record<PlanModuleId, ModuleEntitlementMeta> = {
   coupons: {
     id: "coupons",
     title: "Coupons & Promo Campaigns",
-    description: "Percentage and flat discount codes across POS, QR, and online storefront.",
+    description: "Percentage and flat discount codes for restaurant POS bills.",
     requiredPlanLabel: "Growth Suite",
     includedPlans: ["Growth Suite", "Enterprise"],
   },
@@ -151,6 +151,7 @@ export function hasModuleAccess(
   outlet: BrandOutlet | undefined,
   moduleId: PlanModuleId
 ): boolean {
+  if (["aggregators","crm"].includes(moduleId)) return false;
   if (!outlet) return false;
   if (outlet.status === "suspended") return false;
 

@@ -31,12 +31,16 @@ export async function POST(req: NextRequest) {
     !/^[-a-f0-9]{36}$/i.test(x.id)
   )
     return fail("Invalid ticket");
+  if (["Storefront", "Swiggy", "Zomato"].includes(x.channel))
+    return fail("Public online ordering is unavailable.", 410);
   const db = createSupabaseAdminClient();
   const web = x.channel === "Storefront",
     qr = x.channel === "QR",
     pos = x.channel === "POS",
     kiosk = x.channel === "Kiosk";
   let localAllowed = false;
+  if (qr && (typeof x.tableId !== "string" || typeof x.customerName !== "string" || !x.customerName.trim() || !/^\d{10}$/.test(String(x.customerPhone)) || x.appendTo || x.mergeFrom))
+    return fail("Check your table, name and phone number.");
   if (!web && !qr) {
     if (!pos && !kiosk && x.channel !== "Captain") return fail("Unknown terminal");
     const {
@@ -107,6 +111,7 @@ export async function POST(req: NextRequest) {
       x.items.map((i) => i.menuItemId),
     );
   if (!menu) return fail("Menu unavailable", 503);
+  const stockConflict = (message?: string) => message?.includes("Insufficient menu stock") || message?.includes("Dish disabled");
   const lines = [];
   let subtotal = 0;
   for (const i of x.items) {
@@ -146,6 +151,7 @@ export async function POST(req: NextRequest) {
       source_ticket: null,
       lines,
     });
+    if (stockConflict(error?.message)) return fail("Dish unavailable. Review portions and try again.",409);
     return error
       ? fail("The bill changed. Check the table and try again.", 409)
       : NextResponse.json({ ok: true });
@@ -190,7 +196,7 @@ export async function POST(req: NextRequest) {
     delivery_address: String(x.deliveryAddress || "").slice(0, 500),
     subtotal,
     discount_amount: discount,
-    discount_label: x.discountLabel,
+    discount_label: qr ? undefined : x.discountLabel,
     cgst: tax,
     sgst: tax,
     packaging_charge: packaging,
@@ -202,6 +208,7 @@ export async function POST(req: NextRequest) {
   };
   const { data, error } = await db.rpc("place_ticket", { ticket, lines });
   const row = Array.isArray(data) ? data[0] : data;
+  if (stockConflict(error?.message)) return fail("Dish unavailable. Review portions and try again.",409);
   if (error || !row) return fail("Ticket was not saved. Check table availability and try again.", 409);
   if ((web || qr) && row.tracking_hash !== ticket.tracking_hash) return fail("Already submitted", 409);
   const { data: items } = await db.from("order_items").select("*").eq("order_id", row.id);
@@ -211,31 +218,6 @@ export async function POST(req: NextRequest) {
   return res;
 }
 
-export async function PATCH(req: NextRequest) {
-  if (!validPost(req)) return new Response(null, { status: 400 });
-  const { id } = await req.json();
-  const key = req.cookies.get("rk_order_" + id)?.value;
-  if (!key || (await limited(req, "pay:" + id, 3))) return new Response(null, { status: 403 });
-  const { data: o } = await createSupabaseAdminClient()
-    .from("orders")
-    .select("*")
-    .eq("id", id)
-    .eq("tracking_hash", digest(key))
-    .eq("payment_status", "pending")
-    .neq("status", "cancelled")
-    .single();
-  const keys = o && gateway(o.outlet_id);
-  if (!keys)
-    return Response.json(
-      { error: "Please pay the restaurant directly. Online payment is unavailable." },
-      { status: 503 },
-    );
-  const url = await paymentLink(
-    keys,
-    Math.round(o.total * 100),
-    o.order_number,
-    { kind: "order", outlet: o.outlet_id, order: o.id },
-    "/track/" + o.id,
-  );
-  return Response.json({ url });
+export async function PATCH() {
+  return Response.json({ error: "Online payment links are unavailable." }, { status: 410 });
 }

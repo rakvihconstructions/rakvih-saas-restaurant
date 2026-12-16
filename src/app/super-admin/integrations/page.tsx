@@ -28,11 +28,12 @@ export default function SuperAdminIntegrationsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="System Health & Integrations"
-        description="Check database connectivity and local gateway configuration. Provider availability is verified separately."
+        title="System Health"
+        description="Check platform database connectivity."
         action={
           <button
             onClick={runHealthCheck}
+            disabled={checking}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-brand transition"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`} />

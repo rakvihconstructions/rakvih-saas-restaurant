@@ -15,7 +15,6 @@ import {
   Clock,
   Banknote,
   Smartphone,
-  Sparkles,
   Users,
   ShoppingBag,
 } from "lucide-react";
@@ -106,7 +105,7 @@ function CaptainWorkspace({
   const billReqCount = tables.filter((t) => t.status === "bill_requested").length;
 
   const filteredMenu = menuItems.filter((m) => {
-    if (!m.available) return false;
+    if (!m.available || m.stockQuantity === 0) return false;
     if (selectedCategory !== "all" && m.categoryId !== selectedCategory) return false;
     if (vegOnly && m.vegType !== "veg") return false;
     if (search.trim() && !m.name.toLowerCase().includes(search.toLowerCase())) return false;
@@ -266,7 +265,7 @@ function CaptainWorkspace({
             <div className="rounded-3xl bg-gradient-to-br from-[#ECF9DE] via-[#F7FDF1] to-[#E6F5EC] border border-[#DCEFD3] p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/90 border border-[#D4EBC8] text-[11px] font-extrabold text-[#1E873C]">
-                  <Sparkles className="w-3.5 h-3.5" /> Live Floor Sync
+                  Live Floor Sync
                 </span>
                 <h1 className="text-xl sm:text-2xl font-extrabold text-[#16212E] mt-2">
                   Floor &amp; Table View
@@ -391,7 +390,6 @@ function CaptainWorkspace({
                       <span
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wide ${statusPill}`}
                       >
-                        {isFoodReady && <Sparkles className="w-3 h-3" />}
                         {isFoodReady ? "Food Ready" : t.status.replace("_", " ")}
                       </span>
                       {tableOrder && (

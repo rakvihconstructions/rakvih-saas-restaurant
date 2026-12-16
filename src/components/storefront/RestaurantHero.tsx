@@ -158,12 +158,12 @@ export function RestaurantHero({
           <div className="rk-links">
             {preview || menuHref.startsWith("#") ? (
               <a href={menuHref}>
-                {royal ? "Discover the menu" : cafe ? "See our menu" : "Order now"}
+                {royal ? "Discover the menu" : cafe ? "See our menu" : "View our menu"}
                 <ArrowDownRight />
               </a>
             ) : (
               <Link href={menuHref}>
-                {royal ? "Discover the menu" : cafe ? "See our menu" : "Order now"}
+                {royal ? "Discover the menu" : cafe ? "See our menu" : "View our menu"}
                 <ArrowDownRight />
               </Link>
             )}

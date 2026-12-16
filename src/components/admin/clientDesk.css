@@ -1,0 +1,303 @@
+.client-desk,
+.desk-modal {
+  color: #15392f;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.client-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.desk-hero,
+.desk-toolbar,
+.desk-modal header,
+.desk-modal footer,
+.desk-actions,
+.charge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.desk-hero {
+  padding: clamp(22px, 3vw, 40px);
+  color: white;
+  border-radius: 26px;
+  background:
+    repeating-radial-gradient(circle at 82% 125%, transparent 0 16px, #ffffff0a 17px 18px),
+    linear-gradient(115deg, #092c24 15%, #10563c 68%, #258754);
+  box-shadow: 0 12px 26px #11523711;
+}
+.desk-hero h1 {
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+  margin: 8px 0;
+}
+.desk-hero p {
+  color: #def6e6;
+  font-size: 13px;
+}
+.desk-hero small,
+.desk-paper small,
+.desk-label {
+  display: block;
+  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #537568;
+  margin-bottom: 6px;
+}
+.desk-hero small {
+  color: #bcf397;
+}
+.desk-btn,
+.desk-actions button,
+.desk-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 14px;
+  min-height: 42px;
+  border-radius: 13px;
+  background: white;
+  color: #174535;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid #dbe7de;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+.desk-hero .desk-btn {
+  background: #c1f899;
+  border: 0;
+  padding: 13px 18px;
+}
+.desk-actions button {
+  font-size: 12px;
+}
+.desk-actions {
+  justify-content: flex-start;
+  gap: 6px;
+}
+.desk-btn.dark,
+.desk-toolbar button[aria-pressed="true"] {
+  background: #115337;
+  color: white;
+}
+.desk-btn:hover,
+.desk-actions button:hover,
+.desk-toolbar button:hover {
+  box-shadow: 0 4px 14px #12593422;
+  border-color: #5d9c6f;
+}
+.desk-actions button.warn {
+  color: #a13c25;
+}
+.desk-modal button:disabled {
+  opacity: 0.55;
+}
+.desk-panel,
+.desk-modal,
+.desk-paper {
+  background: white;
+  border: 1px solid #dce8de;
+  border-radius: 22px;
+  box-shadow: 0 10px 30px #193e2808;
+}
+.desk-toolbar,
+.desk-row {
+  padding: 20px;
+}
+.desk-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 1.2fr);
+  gap: 18px;
+  align-items: center;
+  border-top: 1px solid #e4eee6;
+  transition: background 0.2s;
+}
+.desk-row:hover {
+  background: #f9fcf8;
+}
+.desk-row p,
+.desk-modal p,
+.desk-paper {
+  font-size: 13px;
+  color: #52685e;
+}
+.desk-row strong,
+.desk-paper strong {
+  color: #113b2b;
+}
+.desk-row p {
+  margin-top: 4px;
+}
+.desk-tag {
+  display: inline-flex;
+  font-weight: 750;
+  font-size: 11px;
+  text-transform: capitalize;
+  padding: 5px 10px;
+  border-radius: 30px;
+  background: #e6f6ec;
+  color: #19673d;
+}
+.desk-tag:is([data-state="due"], [data-state="trial"]) {
+  background: #fff3d6;
+  color: #885212;
+}
+.desk-tag:is([data-state="overdue"], [data-state="suspended"]) {
+  background: #fff0ec;
+  color: #a53a22;
+}
+.desk-toolbar input,
+.desk-toolbar select,
+.desk-modal :is(input:not([type="checkbox"]), select) {
+  min-width: 0;
+  max-width: 100%;
+  background: #f8fbf8;
+  border: 1px solid #d3e3d9;
+  border-radius: 12px;
+  font-size: 14px;
+  padding: 12px;
+  outline-offset: 2px;
+  outline-color: #238a48;
+  font-weight: 500;
+}
+.desk-toolbar input {
+  flex: 1 1 240px;
+  max-width: 420px;
+}
+.desk-modal {
+  margin: auto;
+  width: min(620px, 94vw);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+  padding: clamp(16px, 3vw, 28px);
+}
+.desk-modal::backdrop {
+  background: #061f19a6;
+  backdrop-filter: blur(5px);
+}
+body:has(.desk-modal[open]) {
+  overflow: hidden;
+}
+.desk-modal header {
+  flex-wrap: nowrap;
+  margin-bottom: 20px;
+}
+.desk-modal header button {
+  background: #edf6ee;
+  border-radius: 50%;
+  padding: 11px;
+}
+.desk-modal h2 {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  color: #123c2c;
+}
+.desk-modal footer {
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+.desk-cols {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.desk-cols label {
+  display: grid;
+  min-width: 0;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.desk-paper {
+  padding: clamp(15px, 3vw, 26px);
+  border-top: 5px solid #1d754c;
+}
+.charge {
+  border-top: 1px solid #deebe1;
+  padding: 13px 0;
+}
+@media (max-width: 1200px) {
+  .desk-row {
+    grid-template-columns: 1.3fr 1fr 1fr;
+  }
+  .desk-row .desk-actions {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 680px) {
+  .desk-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .desk-row > div:first-child {
+    grid-column: 1/-1;
+  }
+  .desk-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desk-modal :is(input:not([type="checkbox"]), select),
+  .desk-toolbar input {
+    font-size: 16px;
+  }
+  .desk-actions button,
+  .desk-modal footer button {
+    flex: auto;
+  }
+  .desk-toolbar,
+  .desk-row {
+    padding: 16px;
+  }
+  .desk-toolbar input {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .desk-modal[open],
+  .desk-panel {
+    animation: lift-in 0.3s ease-out;
+  }
+}
+@media print {
+  .desk-paper {
+    margin: 12mm;
+    padding: 9mm;
+    box-shadow: none;
+    break-inside: avoid;
+  }
+
+  body:has(.desk-paper) :is(header, aside, nav, footer, .desk-panel, .desk-hero),
+  body:has(.desk-paper) *:not(:has(.desk-paper), .desk-paper, .desk-paper *) {
+    display: none !important;
+  }
+  body:has(.desk-paper),
+  body:has(.desk-paper) *:has(.desk-paper) {
+    position: static !important;
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    width: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  .desk-modal::backdrop {
+    background: none;
+    backdrop-filter: none;
+  }
+}

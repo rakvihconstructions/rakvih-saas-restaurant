@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Lock, ArrowUpRight, LayoutGrid, Sparkles, ShieldAlert } from "lucide-react";
+import { Lock, ArrowUpRight, LayoutGrid, ShieldAlert } from "lucide-react";
 import { usePos } from "@/context/PosContext";
 import { hasModuleAccess, MODULE_META, PlanModuleId } from "@/lib/planFeatures";
 
@@ -40,7 +40,6 @@ export function PlanGate({ module, children }: PlanGateProps) {
 
         <div className="space-y-2">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-100 text-[11px] font-extrabold uppercase tracking-wider text-gray-600">
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
             <span>
               {isSuspended
                 ? "Workspace Suspended"

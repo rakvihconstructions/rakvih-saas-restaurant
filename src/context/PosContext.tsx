@@ -80,6 +80,8 @@ interface PosContextType {
   syncOfflineOrders: () => Promise<number>;
 
   categories: MenuCategory[];
+  subcategories: MenuCategory[];
+  menuSetup: "loading" | "legacy" | "ready" | "error";
   menuItems: MenuItem[];
   tables: DiningTable[];
   orders: Order[];
@@ -151,7 +153,10 @@ interface PosContextType {
   }) => CustomerRecord;
 
   // Owner Back Office
-  toggleMenuItemAvailability: (itemId: string) => void;
+  saveDish: (dish: MenuItem) => Promise<void>;
+  saveGroup: (name: string, parentId?: string) => Promise<MenuCategory>;
+  toggleMenuItemAvailability: (itemId: string) => Promise<void>;
+  setMenuStock: (item: MenuItem, quantity: number | null) => Promise<void>;
   addMenuItem: (item: Omit<MenuItem, "id">) => void;
   updateMenuItemPrice: (itemId: string, price: number) => void;
   addTable: (table: Omit<DiningTable, "id" | "status">) => void;
@@ -188,6 +193,8 @@ interface PosContextType {
 const PosContext = createContext<PosContextType | undefined>(undefined);
 
 interface PersistedState {
+  menuGroups: MenuCategory[];
+  menuSetup: PosContextType["menuSetup"];
   menuItems: MenuItem[];
   tables: DiningTable[];
   orders: Order[];
@@ -218,6 +225,8 @@ const INITIAL_PLATFORM_SETTINGS: PlatformSettings = {
 };
 
 const DEFAULT_PERSISTED: PersistedState = {
+  menuGroups: INITIAL_CATEGORIES,
+  menuSetup: "loading",
   menuItems: [],
   tables: [],
   orders: [],
@@ -490,8 +499,22 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
     };
   }, [queueKey, syncOfflineOrders]);
   const toggleOfflineMode = () => setOfflineMode((v) => !v);
+  function checkPortions(items: OrderItem[]) {
+    const quantities = new Map<string,number>();
+    for (const line of items) {
+      const dish = state.menuItems.find(m=>m.id===line.menuItemId);
+      if (!dish?.available) return line.name+" is not available.";
+      const quantity = (quantities.get(dish.id) || 0)+line.quantity;
+      if (dish.stockQuantity!=null && quantity>dish.stockQuantity)
+        return dish.name+" has only "+dish.stockQuantity+" portions left.";
+      quantities.set(dish.id,quantity);
+    }
+  }
+
   const createOrder = async (payload: CreateOrderPayload): Promise<Order | null> => {
     if (!currentBrandOutlet || submitting.current) return null;
+    const unavailable = checkPortions(payload.items);
+    if (unavailable) { alert(unavailable); return null; }
     submitting.current = true;
     const subtotal = payload.items.reduce((n, i) => n + i.quantity * i.price, 0);
     const discountAmount = payload.discountAmount || 0;
@@ -538,6 +561,7 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
             : t,
         ),
       }));
+      if (!saved.offlineQueued) window.dispatchEvent(new Event("rk-refresh"));
       return saved;
     } catch (e) {
       alert(e instanceof Error ? e.message : "Order was not saved");
@@ -560,7 +584,7 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
       const cleanPhone = data.phone.trim();
       const digits = cleanPhone.replace(/\D/g, "").slice(-10);
       const addedSpend = data.orderTotal || 0;
-      const earnedPts = addedSpend > 0 ? Math.max(10, Math.round(addedSpend / 20)) : 0;
+      const earnedPts = addedSpend > 0 ? 0 : 0;
       const resolvedOutletId = data.outletId || currentBrandOutlet?.id || activeBrandId;
       const resolvedOutletSlug = data.outletSlug || currentBrandOutlet?.slug;
 
@@ -595,7 +619,7 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
             email: data.email || existing.email,
             visits: existing.visits + (addedSpend > 0 ? 1 : 0),
             totalSpent: nextSpent,
-            loyaltyPoints: existing.loyaltyPoints + earnedPts,
+            loyaltyPoints: existing.loyaltyPoints,
             tier: nextSpent >= 15000 ? "Platinum" : nextSpent >= 6000 ? "Gold" : "Silver",
             lastVisit: "Just now",
           };
@@ -619,6 +643,8 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
   async function changeBill(appendTo: string, items: OrderItem[], mergeFrom?: string,terminal:"Captain"|"POS"="Captain") {
     const order = store.current.orders.find((o) => o.id === appendTo);
     if (!order || submitting.current) return false;
+    const unavailable = checkPortions(items);
+    if (unavailable) { setWarning(unavailable); return false; }
     submitting.current = true;
     try {
       const res = await fetch("/api/orders", {
@@ -861,20 +887,46 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
   }
 
   // Owner Back Office
-  const toggleMenuItemAvailability = useCallback((itemId: string) => {
-    let nextAvailable = true;
-    setState((prev) => ({
-      ...prev,
-      menuItems: prev.menuItems.map((m) => {
-        if (m.id !== itemId) return m;
-        nextAvailable = !m.available;
-        return { ...m, available: nextAvailable };
-      }),
+  const saveGroup = async (name: string, parentId?: string) => {
+    if (!currentBrandOutlet) throw Error("No active outlet");
+    const group = await supabaseQueries.createMenuGroup(currentBrandOutlet.id, name, parentId);
+    setState(prev => ({
+      ...prev, menuGroups: [...prev.menuGroups.filter(g => g.id !== group.id), group],
     }));
-    if (supabaseQueries.isEnabled()) {
-      syncDb(supabaseQueries.toggleMenuItemStock(itemId, nextAvailable));
+    return group;
+  };
+
+  const saveDish = async (dish: MenuItem) => {
+    if (!currentBrandOutlet || currentBrandOutlet.id !== dish.outletId) throw Error("Outlet changed");
+    const rows = await supabaseQueries.insertMenuItem(dish);
+    if (!Array.isArray(rows) || rows.length !== 1) throw Error("Dish not saved");
+    const saved = { ...dish, stockQuantity: rows[0].stock_quantity };
+    setState(prev => ({ ...prev, menuItems: [saved, ...prev.menuItems.filter(m => m.id !== dish.id)] }));
+  };
+
+  const setMenuStock = async (item: MenuItem, quantity: number | null) => {
+    if (!currentBrandOutlet || item.outletId !== currentBrandOutlet.id || item.stockQuantity === undefined)
+      throw Error("Stock unavailable");
+    const rows = await supabaseQueries.setMenuStock(item, quantity);
+    if (rows?.length !== 1 || rows[0].stock_quantity !== quantity) {
+      window.dispatchEvent(new Event("rk-refresh"));
+      throw Error("Stock changed");
     }
-  }, []);
+    setState(prev => ({
+      ...prev, menuItems: prev.menuItems.map(m => m.id === item.id ? { ...m, stockQuantity: quantity } : m),
+    }));
+  };
+
+  const toggleMenuItemAvailability = async (itemId: string) => {
+    const item = state.menuItems.find(m => m.id === itemId && m.outletId === currentBrandOutlet?.id);
+    if (!item) throw Error("Dish unavailable");
+    const available = !item.available;
+    const rows = await supabaseQueries.setMenuAvailability(itemId, available);
+    if (!Array.isArray(rows) || rows.length !== 1) throw Error("Stock not saved");
+    setState(prev => ({
+      ...prev, menuItems: prev.menuItems.map(m => m.id === itemId ? { ...m, available } : m),
+    }));
+  };
 
   const addMenuItem = useCallback(
     (item: Omit<MenuItem, "id">) => {
@@ -1326,7 +1378,9 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
         offlineMode,
         toggleOfflineMode,
         syncOfflineOrders,
-        categories: INITIAL_CATEGORIES,
+        categories: state.menuGroups.filter(g => !g.parentId && (!g.outletId || g.outletId === currentBrandOutlet?.id)),
+        subcategories: state.menuGroups.filter(g => g.parentId && g.outletId === currentBrandOutlet?.id),
+        menuSetup: state.menuSetup,
         menuItems: getMenuItemsForOutlet(scopedOutletId || currentBrandOutlet?.id || "bo-1"),
         tables: matchOutlet(state.tables),
         orders: matchOutlet(state.orders),
@@ -1366,6 +1420,9 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
         mergeTables,
 
         upsertCustomer,
+        saveGroup,
+        saveDish,
+        setMenuStock,
         toggleMenuItemAvailability,
         addMenuItem,
         updateMenuItemPrice,

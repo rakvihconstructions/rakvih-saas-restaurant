@@ -13,7 +13,6 @@ import {
   Layers,
   Smartphone,
   Clock,
-  Sparkles,
   Store,
   CreditCard,
   BellRing,
@@ -525,7 +524,7 @@ function MultiOutletAnalyticsVisual({ className }: { className: string }) {
           </div>
           <div className="p-2 rounded-xl bg-white border border-[#DCEAD0] space-y-1">
             <span className="inline-flex items-center gap-1 text-[9.5px] font-extrabold text-[#B46900]">
-              <Sparkles className="w-3 h-3" /> Tally Export Ready
+              Tally Export Ready
             </span>
             <p className="text-[9.5px] text-slate-500">
               1-click GSTR-1 &amp; day-end cash audit

@@ -11,9 +11,9 @@ const manrope = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "Rakvih Software — Restaurant SaaS OS & Cloud POS Platform",
+  title: "Rakvih Software — Restaurant POS & Management Software",
   description:
-    "All-in-one restaurant SaaS OS, cloud POS, KDS, Captain App, QR Ordering, Online Storefront, Self-Order Kiosk, Owner Portal & Super Admin platform by Rakvih Software.",
+    "Restaurant POS and management software for billing, tables, kitchen operations, staff, inventory and owner reports.",
 };
 
 export default function RootLayout({

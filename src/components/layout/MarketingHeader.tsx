@@ -1,21 +1,21 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, ArrowRight, Sparkles, Phone } from "lucide-react";
-import { BrandLogo } from "@/components/ui/BrandLogo";
+import { Menu, X, ArrowUpRight } from "lucide-react";
+import { PlatformLogo } from "@/components/ui/PlatformLogo";
 
 const NAV_LINKS = [
   { label: "Home", href: "/" },
   { label: "Features", href: "/features" },
   { label: "Outlet Types", href: "/outlets" },
-  { label: "Integrations", href: "/integrations" },
   { label: "Pricing", href: "/pricing" },
   { label: "Contact", href: "/contact" },
 ];
 
 export function MarketingHeader() {
+  const toggle = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -28,137 +28,49 @@ export function MarketingHeader() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50">
-      {/* Slim Luxury Brand Accent Strip */}
-      <div
-        className={`hidden sm:block bg-[#061A10] border-b border-emerald-400/15 transition-all duration-300 overflow-hidden ${
-          scrolled ? "max-h-0 opacity-0 border-b-0" : "max-h-10 opacity-100"
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between text-[11px] font-semibold text-emerald-100/85">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-[#F5B025] shrink-0" />
-            <span>
-              India&apos;s Offline-First Restaurant OS · Powering{" "}
-              <strong className="text-white font-extrabold">75,000+</strong> Outlets
-            </span>
-          </div>
-          <div className="flex items-center gap-5">
-            <span className="inline-flex items-center gap-1.5 text-emerald-200/90">
-              <Phone className="w-3 h-3 text-[#6CE082]" />
-              24×7 Sales: <strong className="text-white">+91 1800-212-8900</strong>
-            </span>
-            <Link
-              href="/pricing"
-              className="text-[#F8C146] hover:text-[#FDE047] font-extrabold transition"
-            >
-              Save 22% on Annual Plans →
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Signature Deep-Emerald Glass Navigation Bar */}
-      <div
-        style={{
-          background: scrolled
-            ? "linear-gradient(90deg, rgba(8,31,19,0.96) 0%, rgba(14,51,32,0.96) 50%, rgba(9,35,22,0.96) 100%)"
-            : "linear-gradient(90deg, #092517 0%, #113D26 50%, #0B2D1B 100%)",
-        }}
-        className={`backdrop-blur-xl border-b transition-all duration-300 ${
-          scrolled
-            ? "border-emerald-400/25 shadow-[0_14px_40px_-14px_rgba(4,20,12,0.65)]"
-            : "border-emerald-300/15"
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] sm:h-[86px] flex items-center justify-between gap-4">
-          <Link href="/" className="shrink-0">
-            <BrandLogo variant="dark" size="lg" subtitle="Restaurant SaaS OS" />
+    <header className="site-mast sticky top-0 z-40" data-scrolled={scrolled}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setMobileOpen(false);
+      }}
+      onKeyDown={event => {
+        if (event.key === "Escape" && mobileOpen) {
+          setMobileOpen(false);
+          toggle.current?.focus();
+        }
+      }}>
+      <div className="mast-surface">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 sm:px-6">
+          <Link href="/" className="mast-logo" onClick={() => setMobileOpen(false)}>
+            <PlatformLogo />
           </Link>
-
-          {/* Desktop Floating Glass Pill Rail */}
-          <nav className="hidden lg:flex items-center gap-1 p-1.5 rounded-full bg-white/[0.06] border border-emerald-200/15 shadow-inner">
-            {NAV_LINKS.map((link) => {
-              const active = pathname === link.href;
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`px-4 py-2 rounded-full text-[13px] transition-all duration-200 ${
-                    active
-                      ? "bg-gradient-to-r from-[#38AA4C] to-[#268B3C] text-white font-extrabold shadow-[0_6px_18px_-4px_rgba(56,170,76,0.65)] ring-1 ring-emerald-200/35"
-                      : "text-emerald-50/85 font-semibold hover:text-white hover:bg-white/[0.08]"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
+          <nav aria-label="Main" className="mast-links hidden items-center lg:flex">
+            {NAV_LINKS.map(({href,label}) => (
+              <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}>{label}</Link>
+            ))}
           </nav>
-
-          {/* Right CTA */}
-          <div className="hidden lg:flex items-center gap-2.5">
-            <Link
-              href="/contact"
-              className="btn-shimmer group inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full text-sm font-extrabold text-[#072013] bg-gradient-to-r from-[#7CE88F] via-[#5CD975] to-[#43C45B] hover:brightness-105 shadow-[0_10px_28px_-6px_rgba(92,217,117,0.55)] ring-1 ring-white/40 transition"
-            >
-              <span>Book Free Demo</span>
-              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+          <div className="flex shrink-0 items-center gap-2">
+            <Link href="/#book-demo" onClick={() => setMobileOpen(false)}
+              className="demo-link group inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs font-extrabold sm:px-5 sm:text-sm">
+              Book a Demo
+              <ArrowUpRight size={17} className="hidden transition-transform motion-safe:group-hover:rotate-45 min-[380px]:block"/>
             </Link>
-          </div>
-
-          {/* Mobile Toggle */}
-          <div className="flex lg:hidden items-center gap-2">
-            <Link
-              href="/contact"
-              className="px-3.5 py-1.5 rounded-full text-xs font-extrabold text-[#072013] bg-gradient-to-r from-[#7CE88F] to-[#43C45B]"
-            >
-              Free Demo
-            </Link>
-            <button
-              type="button"
-              onClick={() => setMobileOpen((v) => !v)}
-              className="p-2 rounded-xl text-emerald-50 hover:bg-white/10 border border-emerald-300/15 transition"
-              aria-label="Toggle menu"
-            >
-              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            <button ref={toggle} type="button" aria-label="Toggle menu" aria-expanded={mobileOpen}
+              aria-controls="mobile-links" onClick={() => setMobileOpen(v => !v)}
+              className="grid size-11 place-items-center rounded-full border border-white/25 text-white lg:hidden">
+              {mobileOpen ? <X size={20}/> : <Menu size={20}/>}
             </button>
           </div>
         </div>
-
-        {/* Mobile Drawer */}
-        {mobileOpen && (
-          <div className="lg:hidden bg-[#082215] border-t border-emerald-400/20 px-4 pt-3 pb-6 space-y-3 shadow-2xl animate-fade-up">
-            <div className="flex flex-col space-y-1">
-              {NAV_LINKS.map((l) => {
-                const active = pathname === l.href;
-                return (
-                  <Link
-                    key={l.href}
-                    href={l.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`px-4 py-2.5 rounded-xl text-sm font-bold transition ${
-                      active
-                        ? "bg-gradient-to-r from-[#38AA4C] to-[#268B3C] text-white shadow-brand"
-                        : "text-emerald-50/90 hover:bg-white/[0.07]"
-                    }`}
-                  >
-                    {l.label}
-                  </Link>
-                );
-              })}
-            </div>
-            <div className="pt-3 border-t border-emerald-400/15 flex flex-col gap-2">
-              <Link
-                href="/contact"
-                onClick={() => setMobileOpen(false)}
-                className="w-full py-3 rounded-full bg-gradient-to-r from-[#7CE88F] to-[#43C45B] text-[#072013] text-center text-sm font-extrabold shadow-brand"
-              >
-                Book a Free Demo
-              </Link>
-            </div>
-          </div>
-        )}
+        <nav id="mobile-links" aria-label="Mobile" hidden={!mobileOpen}
+          className="absolute inset-x-0 top-full mt-2 max-h-[calc(100dvh-6rem)] overflow-auto rounded-3xl border border-white/15 bg-[#06271f] p-3 text-white shadow-2xl lg:hidden">
+          {NAV_LINKS.map(({href,label},i) => (
+            <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}
+              onClick={() => setMobileOpen(false)} style={{ animationDelay: i*40+"ms" }}
+              className="flex items-center gap-4 rounded-2xl px-4 py-4 font-bold hover:bg-white/10 aria-[current=page]:bg-[#bcf59b] aria-[current=page]:text-green-950">
+              <span className="font-mono text-xs opacity-70">0{i+1}</span>{label}<ArrowUpRight className="ml-auto" size={18}/>
+            </Link>
+          ))}
+        </nav>
       </div>
     </header>
   );

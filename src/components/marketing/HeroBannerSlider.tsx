@@ -31,7 +31,6 @@ interface HeroSlide {
   titleHighlight: string;
   titleGold: string;
   subtitle: string;
-  primaryCta: { label: string; href: string };
   secondaryCta: { label: string; href: string };
   footerLeftTitle: string;
   footerLeftSub: string;
@@ -43,73 +42,68 @@ const HERO_SLIDES: HeroSlide[] = [
   {
     id: "dashboard",
     num: "01",
-    label: "POS Dashboard & Mobile",
-    mobileLabel: "POS Cloud",
-    shortSub: "Live cloud billing & analytics",
-    badge: "Built for Indian Restaurants & Chains",
-    mobileBadge: "For Indian Restaurants",
+    label: "Restaurant Management Software",
+    mobileLabel: "Rakvih Software",
+    shortSub: "Counter, kitchen and owner tools",
+    badge: "Restaurant POS and Management Software",
+    mobileBadge: "Restaurant Management Software",
     image: "/images/hero-slide-1-pos.png",
-    imageAlt: "DinePulse Restaurant POS dashboard on laptop and mobile ordering app",
+    imageAlt: "Rakvih restaurant software on desktop and mobile screens",
     fit: "contain",
-    titlePrefix: "Restaurant POS made ",
-    titleHighlight: "effortlessly",
-    titleGold: "fast.",
+    titlePrefix: "Restaurant software for ",
+    titleHighlight: "everyday",
+    titleGold: "operations.",
     subtitle:
-      "Run GST billing, kitchen displays, captain apps, QR menus, direct orders and inventory from one platform.",
-    primaryCta: { label: "Book a Free Demo", href: "/contact" },
-    secondaryCta: { label: "View Plans & Pricing", href: "/pricing" },
-    footerLeftTitle: "Desktop Billing + Mobile Guest Sync",
-    footerLeftSub: "Real-time cloud orders, table status & GST analytics",
-    footerRightMetric: "₹1,48,920",
-    footerRightTag: "Live Today",
+      "Sell and serve with a restaurant workspace for GST billing, table service, kitchen tickets, staff and reports.",
+    secondaryCta: { label: "View plans and pricing", href: "/pricing" },
+    footerLeftTitle: "Your restaurant workspace",
+    footerLeftSub: "Counter POS, kitchen display and owner dashboard",
+    footerRightMetric: "POS",
+    footerRightTag: "Billing software",
   },
   {
-    id: "ordering",
+    id: "billing",
     num: "02",
-    label: "Counter Billing & Thermal Print",
-    mobileLabel: "GST Billing",
-    shortSub: "Dine-in, takeaway & delivery",
-    badge: "3-Second Billing · Dine-In, Takeaway & Delivery",
-    mobileBadge: "3-Second GST Billing",
+    label: "Counter Billing and Tables",
+    mobileLabel: "POS Billing",
+    shortSub: "Dine-in and takeaway billing",
+    badge: "Billing and Table Management",
+    mobileBadge: "POS and Tables",
     image: "/images/hero-slide-2-ordering.png",
-    imageAlt:
-      "DinePulse food ordering POS terminal with Dine-In, Takeaway, Delivery modes and thermal receipt printer",
+    imageAlt: "Restaurant POS terminal with receipt printer",
     fit: "contain",
-    titlePrefix: "Smart ordering & ",
-    titleHighlight: "instant GST",
-    titleGold: "billing.",
+    titlePrefix: "From the first order to ",
+    titleHighlight: "the final",
+    titleGold: "bill.",
     subtitle:
-      "Switch cleanly between Dine-In tables, Takeaway tokens, and Delivery orders with 1-tap ESC/POS thermal receipts and automated 5% GST.",
-    primaryCta: { label: "Book Free Demo", href: "/contact" },
-    secondaryCta: { label: "Explore All Features", href: "/features" },
-    footerLeftTitle: "80mm ESC/POS Thermal & Channel Switching",
-    footerLeftSub: "Dine-In, Takeaway, Table & Delivery in one terminal",
-    footerRightMetric: "2.8 sec",
-    footerRightTag: "Avg. Bill",
+      "Record orders, calculate GST, manage running table bills and keep customer details entered at the counter.",
+    secondaryCta: { label: "See billing features", href: "/features" },
+    footerLeftTitle: "Made for restaurant service",
+    footerLeftSub: "Bills, payment records and receipts",
+    footerRightMetric: "GST",
+    footerRightTag: "Billing and reports",
   },
   {
-    id: "qr-dining",
+    id: "kitchen",
     num: "03",
-    label: "QR Dining & Table Service",
-    mobileLabel: "QR Dining",
-    shortSub: "0% commission direct storefront",
-    badge: "0% Aggregator Commission · Contactless Table QR",
-    mobileBadge: "0% Fee · Contactless QR",
+    label: "Waiter and Kitchen Screens",
+    mobileLabel: "Kitchen Screens",
+    shortSub: "Orders your team can follow",
+    badge: "Waiter App and Kitchen Display",
+    mobileBadge: "Team Operations",
     image: "/images/hero-slide-3-dining.jpg",
-    imageAlt:
-      "Oak restaurant dining table with green QR table-tent card, paneer tikka, naan, cappuccino, and tablet POS stand",
+    imageAlt: "Restaurant table and counter software",
     fit: "cover",
-    titlePrefix: "Turn walk-ins into ",
-    titleHighlight: "commission-free",
-    titleGold: "regulars.",
+    titlePrefix: "Keep your counter and ",
+    titleHighlight: "kitchen",
+    titleGold: "connected.",
     subtitle:
-      "Let diners scan table QRs to order and settle via UPI in seconds, while every order updates your guest CRM and kitchen KDS live.",
-    primaryCta: { label: "Request 30-Day Trial", href: "/contact" },
-    secondaryCta: { label: "See Outlet Formats", href: "/outlets" },
-    footerLeftTitle: "Table QR Tent + Direct UPI Storefront",
-    footerLeftSub: "Instant kitchen KOT routing with zero third-party commission",
-    footerRightMetric: "0% Fee",
-    footerRightTag: "Direct Pay",
+      "Give waiters and kitchen staff their own screens. Follow preparation, table status and pickup tokens throughout service.",
+    secondaryCta: { label: "Compare plans", href: "/pricing" },
+    footerLeftTitle: "One team, clear order status",
+    footerLeftSub: "Waiter orders, preparation and pickup",
+    footerRightMetric: "KDS",
+    footerRightTag: "Kitchen display",
   },
 ];
 
@@ -129,6 +123,7 @@ export function HeroBannerSlider() {
   };
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setInterval(() => {
       const next = (activeRef.current + 1) % HERO_SLIDES.length;
       setPrevSlide(activeRef.current);
@@ -157,8 +152,7 @@ export function HeroBannerSlider() {
   };
 
   const slide = HERO_SLIDES[activeSlide];
-  const SlideIcon =
-    activeSlide === 0 ? TrendingUp : activeSlide === 1 ? Printer : QrCode;
+  const SlideIcon = activeSlide === 0 ? TrendingUp : activeSlide === 1 ? Printer : QrCode;
 
   const renderBannerStage = () => (
     <div
@@ -188,9 +182,7 @@ export function HeroBannerSlider() {
                 src={s.image}
                 alt={s.imageAlt}
                 className={`w-full h-full ${
-                  s.fit === "cover"
-                    ? "object-cover object-center"
-                    : "object-contain object-center p-1 sm:p-0"
+                  s.fit === "cover" ? "object-cover object-center" : "object-contain object-center p-1 sm:p-0"
                 }`}
               />
             </div>
@@ -212,7 +204,7 @@ export function HeroBannerSlider() {
       {/* Clean Docked Dark-Glass Telemetry Bar */}
       <div
         key={`footer-${slide.id}`}
-        className="mt-2 sm:mt-3 rounded-2xl bg-[#071D12]/85 border border-emerald-300/20 px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2.5 sm:gap-3 animate-fade-up"
+        className="mt-2 sm:mt-3 rounded-2xl bg-[#071D12]/85 border border-emerald-300/20 px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2.5 sm:gap-3 animate-fade-up motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none"
       >
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-400/15 border border-emerald-300/25 text-[#7CE88F] flex items-center justify-center shrink-0">
@@ -229,9 +221,7 @@ export function HeroBannerSlider() {
         </div>
 
         <div className="text-right shrink-0 tabular-nums">
-          <p className="text-xs sm:text-base font-extrabold text-[#F8C146]">
-            {slide.footerRightMetric}
-          </p>
+          <p className="text-xs sm:text-base font-extrabold text-[#F8C146]">{slide.footerRightMetric}</p>
           <p className="text-[9.5px] sm:text-[10px] font-extrabold text-[#7CE88F] inline-flex items-center gap-1 justify-end">
             <CheckCircle2 className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
             {slide.footerRightTag}
@@ -243,9 +233,7 @@ export function HeroBannerSlider() {
       <div className="mt-2.5 flex lg:hidden items-center gap-1.5">
         <button
           type="button"
-          onClick={() =>
-            transitionTo((activeSlide - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
-          }
+          onClick={() => transitionTo((activeSlide - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
           aria-label="Previous slide"
           className="w-8 h-9 rounded-xl bg-white/[0.08] border border-emerald-300/20 text-emerald-100 flex items-center justify-center shrink-0 active:scale-95 transition"
         >
@@ -267,9 +255,7 @@ export function HeroBannerSlider() {
                 }`}
               >
                 <span className="block text-[10px] font-extrabold truncate">
-                  <span className={isActive ? "text-[#F8C146]" : "text-[#6CE082]"}>
-                    {s.num}
-                  </span>{" "}
+                  <span className={isActive ? "text-[#F8C146]" : "text-[#6CE082]"}>{s.num}</span>{" "}
                   {s.mobileLabel}
                 </span>
                 {isActive && (
@@ -301,7 +287,7 @@ export function HeroBannerSlider() {
         background:
           "radial-gradient(circle at 80% 18%, rgba(57,169,75,0.28) 0%, transparent 45%), radial-gradient(circle at 12% 85%, rgba(245,176,37,0.12) 0%, transparent 40%), linear-gradient(135deg, #071D12 0%, #0E3320 52%, #13442A 100%)",
       }}
-      className="relative overflow-hidden text-white pt-7 pb-10 sm:py-14 lg:py-20 border-b border-emerald-400/20"
+      className="home-banner relative overflow-hidden text-white pt-7 pb-10 sm:py-14 lg:py-20 border-b border-emerald-400/20"
     >
       {/* Architectural Emerald Aurora & Subtle Precision Grid */}
       <div
@@ -316,8 +302,7 @@ export function HeroBannerSlider() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-[0.14]"
         style={{
-          backgroundImage:
-            "radial-gradient(rgba(155,217,102,0.55) 0.85px, transparent 0.85px)",
+          backgroundImage: "radial-gradient(rgba(155,217,102,0.55) 0.85px, transparent 0.85px)",
           backgroundSize: "26px 26px",
         }}
       />
@@ -326,7 +311,7 @@ export function HeroBannerSlider() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-11 items-center">
           {/* LEFT EDITORIAL COLUMN */}
           <div className="lg:col-span-6 space-y-4 sm:space-y-5">
-            <div className="animate-enter-left text-center lg:text-left">
+            <div className="animate-enter-left motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none text-center lg:text-left">
               <div className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full bg-white/[0.08] backdrop-blur-md border border-emerald-300/25 text-[#A7F3B5] text-[11px] sm:text-xs font-extrabold shadow-soft max-w-full">
                 <span className="relative flex h-2 w-2 shrink-0">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#6CE082] opacity-75" />
@@ -338,11 +323,11 @@ export function HeroBannerSlider() {
             </div>
 
             {/* Responsive Headline + Subtitle */}
-            <div className="animate-enter-left-1 space-y-2.5 sm:space-y-3 text-center lg:text-left">
+            <div className="animate-enter-left motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none-1 motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none space-y-2.5 sm:space-y-3 text-center lg:text-left">
               <div className="lg:min-h-[120px] flex items-center justify-center lg:justify-start">
                 <h1
                   key={`title-${slide.id}`}
-                  className="text-[30px] leading-[1.1] sm:text-5xl lg:text-[52px] font-extrabold text-white tracking-[-0.03em] lg:leading-[1.06] animate-fade-up"
+                  className="text-[30px] leading-[1.1] sm:text-5xl lg:text-[52px] font-extrabold text-white tracking-[-0.03em] lg:leading-[1.06] animate-fade-up motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none"
                 >
                   {slide.titlePrefix}
                   <span className="bg-gradient-to-r from-[#8CF29E] via-[#5CD975] to-[#C8F59E] bg-clip-text text-transparent">
@@ -355,7 +340,7 @@ export function HeroBannerSlider() {
               <div className="lg:min-h-[78px] flex items-start justify-center lg:justify-start">
                 <p
                   key={`sub-${slide.id}`}
-                  className="text-[13.5px] sm:text-[16px] text-emerald-100/85 leading-relaxed max-w-xl animate-fade-up"
+                  className="text-[13.5px] sm:text-[16px] text-emerald-100/85 leading-relaxed max-w-xl animate-fade-up motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none"
                 >
                   {slide.subtitle}
                 </p>
@@ -363,17 +348,17 @@ export function HeroBannerSlider() {
             </div>
 
             {/* MOBILE-FIRST BANNER STAGE (Appears right below Headline/Subtitle on phones & tablets) */}
-            <div className="lg:hidden pt-1">{renderBannerStage()}</div>
+            <div className="banner-media lg:hidden pt-1">{renderBannerStage()}</div>
 
             {/* Primary & Secondary Action Buttons */}
-            <div className="animate-enter-left-2 grid grid-cols-1 sm:flex sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-2.5 sm:gap-3 pt-1">
-              <Link
-                href={slide.primaryCta.href}
-                className="btn-shimmer group inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 rounded-full bg-gradient-to-r from-[#7CE88F] via-[#5CD975] to-[#43C45B] hover:brightness-105 text-[#072013] font-extrabold text-sm sm:text-base shadow-[0_14px_34px_-8px_rgba(92,217,117,0.55)] ring-1 ring-white/40 hover:-translate-y-0.5 transition duration-200"
+            <div className="animate-enter-left motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none-2 motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none grid grid-cols-1 sm:flex sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-2.5 sm:gap-3 pt-1">
+              <a
+                href="/#tour"
+                className="demo-link group inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 rounded-full bg-gradient-to-r from-[#7CE88F] via-[#5CD975] to-[#43C45B] hover:brightness-105 text-[#072013] font-extrabold text-sm sm:text-base shadow-[0_14px_34px_-8px_rgba(92,217,117,0.55)] ring-1 ring-white/40 hover:-translate-y-0.5 transition duration-200"
               >
-                <span>{slide.primaryCta.label}</span>
+                <span>View demo</span>
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
-              </Link>
+              </a>
               <Link
                 href={slide.secondaryCta.href}
                 className="inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-emerald-200/25 text-white font-extrabold text-sm sm:text-base backdrop-blur-sm hover:-translate-y-0.5 transition duration-200"
@@ -382,36 +367,8 @@ export function HeroBannerSlider() {
               </Link>
             </div>
 
-            {/* Tabular Live Metrics (Clean glass cards on mobile, sleek row on desktop) */}
-            <div className="animate-enter-left-2 grid grid-cols-3 gap-2 sm:gap-4 pt-3 sm:pt-5 lg:border-t lg:border-emerald-300/15 max-w-lg mx-auto lg:mx-0 tabular-nums">
-              <div className="rounded-2xl lg:rounded-none bg-white/[0.06] lg:bg-transparent border border-emerald-300/15 lg:border-0 py-2.5 px-2 lg:p-0 text-center lg:text-left">
-                <p className="text-lg sm:text-2xl font-extrabold text-white">
-                  <AnimatedCounter end={30} />
-                </p>
-                <p className="text-[10px] sm:text-xs font-semibold text-emerald-200/75">
-                  Trial Days
-                </p>
-              </div>
-              <div className="rounded-2xl lg:rounded-none bg-white/[0.06] lg:bg-transparent border border-emerald-300/15 lg:border-0 py-2.5 px-2 lg:p-0 text-center lg:text-left">
-                <p className="text-lg sm:text-2xl font-extrabold text-[#F8C146]">
-                  <AnimatedCounter end={4} />
-                </p>
-                <p className="text-[10px] sm:text-xs font-semibold text-emerald-200/75">
-                  Website Designs
-                </p>
-              </div>
-              <div className="rounded-2xl lg:rounded-none bg-white/[0.06] lg:bg-transparent border border-emerald-300/15 lg:border-0 py-2.5 px-2 lg:p-0 text-center lg:text-left">
-                <p className="text-lg sm:text-2xl font-extrabold text-[#7CE88F]">
-                  <AnimatedCounter end={3} />
-                </p>
-                <p className="text-[10px] sm:text-xs font-semibold text-emerald-200/75">
-                  POS Plans
-                </p>
-              </div>
-            </div>
-
             {/* DESKTOP-ONLY Frosted Emerald 3-Slide Vertical Stack Controls */}
-            <div className="hidden lg:flex animate-enter-left-3 items-stretch gap-2.5 pt-1">
+            <div className="hidden lg:flex animate-enter-left motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none-3 motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none items-stretch gap-2.5 pt-1">
               <div className="flex-1 grid grid-cols-1 gap-1.5">
                 {HERO_SLIDES.map((s, idx) => {
                   const isActive = idx === activeSlide;
@@ -458,11 +415,7 @@ export function HeroBannerSlider() {
               <div className="flex flex-col justify-between gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() =>
-                    transitionTo(
-                      (activeSlide - 1 + HERO_SLIDES.length) % HERO_SLIDES.length
-                    )
-                  }
+                  onClick={() => transitionTo((activeSlide - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
                   aria-label="Previous slide"
                   className="flex-1 w-9 rounded-2xl bg-white/[0.07] border border-emerald-300/20 text-emerald-100 flex items-center justify-center hover:bg-white/[0.15] transition"
                 >
@@ -481,7 +434,7 @@ export function HeroBannerSlider() {
           </div>
 
           {/* DESKTOP RIGHT HERO BANNER STAGE */}
-          <div className="hidden lg:block lg:col-span-6 animate-enter-right">
+          <div className="banner-media hidden lg:block lg:col-span-6 animate-enter-right motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none">
             {renderBannerStage()}
           </div>
         </div>

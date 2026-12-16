@@ -551,11 +551,11 @@ BEGIN
  SELECT id INTO customer FROM public.customers WHERE outlet_id=NEW.outlet_id AND phone=NEW.customer_phone LIMIT 1;
  INSERT INTO public.customers(id,outlet_id,outlet_slug,source,name,phone,email,visits,total_spent,loyalty_points,tier)
  VALUES(coalesce(customer,gen_random_uuid()::text),NEW.outlet_id,NEW.outlet_slug,CASE WHEN NEW.channel IN ('QR','Storefront') THEN NEW.channel ELSE 'POS' END,
-   NEW.customer_name,NEW.customer_phone,NEW.customer_email,1,NEW.total,round(NEW.total/20),
-   CASE WHEN NEW.total>=15000 THEN 'Platinum' WHEN NEW.total>=6000 THEN 'Gold' ELSE 'Silver' END)
+   NEW.customer_name,NEW.customer_phone,NEW.customer_email,1,NEW.total,0,
+   'Silver')
  ON CONFLICT(id) DO UPDATE SET visits=public.customers.visits+1,total_spent=public.customers.total_spent+excluded.total_spent,
-   tier=CASE WHEN public.customers.total_spent+excluded.total_spent>=15000 THEN 'Platinum' WHEN public.customers.total_spent+excluded.total_spent>=6000 THEN 'Gold' ELSE 'Silver' END,
-   loyalty_points=public.customers.loyalty_points+excluded.loyalty_points,updated_at=now();
+
+   updated_at=now();
  RETURN NEW;
 END $$;
 DROP TRIGGER IF EXISTS credit_visit ON public.orders;
@@ -985,4 +985,224 @@ BEGIN
 END $$;
 DROP TRIGGER IF EXISTS guard_staff_link ON public.staff_members;
 CREATE TRIGGER guard_staff_link BEFORE INSERT OR UPDATE ON public.staff_members FOR EACH ROW EXECUTE FUNCTION public.guard_staff_link();
+
+-- Existing shared categories stay available to every outlet. New ones are private.
+ALTER TABLE public.menu_categories
+  ADD COLUMN IF NOT EXISTS outlet_id text REFERENCES public.brand_outlets(id),
+  ADD COLUMN IF NOT EXISTS parent_id text REFERENCES public.menu_categories(id);
+ALTER TABLE public.menu_items
+  ADD COLUMN IF NOT EXISTS subcategory_id text REFERENCES public.menu_categories(id);
+
+INSERT INTO public.menu_categories (id,name,icon,sort_order) VALUES
+  ('cat-starters','Starters & Tandoor','Flame',1),
+  ('cat-mains','Signature Curries','UtensilsCrossed',2),
+  ('cat-biryani','Biryani & Rice','Soup',3),
+  ('cat-breads','Artisan Breads','Croissant',4),
+  ('cat-burgers','QSR Bowls & Wraps','Sandwich',5),
+  ('cat-beverages','Craft Beverages','Coffee',6),
+  ('cat-desserts','Desserts','IceCream',7)
+ON CONFLICT (id) DO NOTHING;
+
+CREATE UNIQUE INDEX IF NOT EXISTS menu_group_name ON public.menu_categories
+  (outlet_id,coalesce(parent_id,''),lower(btrim(name))) WHERE outlet_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS menu_item_group ON public.menu_items(outlet_id,category_id,subcategory_id);
+
+DROP POLICY IF EXISTS viewer ON public.menu_categories;
+CREATE POLICY viewer ON public.menu_categories FOR SELECT TO authenticated
+  USING (public.auth_user_outlet_id() IS NOT NULL AND (outlet_id IS NULL OR outlet_id=public.auth_user_outlet_id()));
+DROP POLICY IF EXISTS create_group ON public.menu_categories;
+CREATE POLICY create_group ON public.menu_categories FOR INSERT TO authenticated
+  WITH CHECK (outlet_id=public.auth_user_outlet_id() AND public.operator_role()='owner');
+
+CREATE OR REPLACE FUNCTION public.check_menu_group() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND (OLD.parent_id,OLD.outlet_id) IS DISTINCT FROM (NEW.parent_id,NEW.outlet_id)
+    THEN RAISE EXCEPTION 'Group ownership and parent cannot change'; END IF;
+  NEW.name:=btrim(NEW.name);
+  IF length(NEW.name) NOT BETWEEN 1 AND 80 THEN RAISE EXCEPTION 'Invalid group name'; END IF;
+  IF NEW.parent_id IS NOT NULL AND (NEW.outlet_id IS NULL OR NOT EXISTS (
+    SELECT FROM public.menu_categories WHERE id=NEW.parent_id AND parent_id IS NULL
+      AND (outlet_id IS NULL OR outlet_id=NEW.outlet_id)
+  )) THEN RAISE EXCEPTION 'Invalid parent category'; END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS check_menu_group ON public.menu_categories;
+CREATE TRIGGER check_menu_group BEFORE INSERT OR UPDATE ON public.menu_categories
+  FOR EACH ROW EXECUTE FUNCTION public.check_menu_group();
+
+CREATE OR REPLACE FUNCTION public.check_dish_group() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND (OLD.category_id,OLD.subcategory_id,OLD.outlet_id) IS NOT DISTINCT FROM
+    (NEW.category_id,NEW.subcategory_id,NEW.outlet_id) THEN RETURN NEW; END IF;
+  IF NOT EXISTS (SELECT FROM public.menu_categories WHERE id=NEW.category_id AND parent_id IS NULL
+    AND (outlet_id IS NULL OR outlet_id=NEW.outlet_id)) THEN RAISE EXCEPTION 'Invalid dish category'; END IF;
+  IF NEW.subcategory_id IS NOT NULL AND NOT EXISTS (
+    SELECT FROM public.menu_categories WHERE id=NEW.subcategory_id AND parent_id=NEW.category_id
+      AND outlet_id=NEW.outlet_id
+  ) THEN RAISE EXCEPTION 'Invalid dish subcategory'; END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS check_dish_group ON public.menu_items;
+CREATE TRIGGER check_dish_group BEFORE INSERT OR UPDATE OF category_id,subcategory_id,outlet_id ON public.menu_items
+  FOR EACH ROW EXECUTE FUNCTION public.check_dish_group();
+
+-- Public menu photos only. Owner uploads go into the authenticated outlet's folder.
+DO $$
+BEGIN
+  IF to_regclass('storage.buckets') IS NOT NULL THEN
+    INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+    VALUES ('menu-photos','menu-photos',true,3145728,ARRAY['image/jpeg','image/png','image/webp'])
+    ON CONFLICT (id) DO NOTHING;
+    DROP POLICY IF EXISTS menu_photo_insert ON storage.objects;
+    CREATE POLICY menu_photo_insert ON storage.objects FOR INSERT TO authenticated
+      WITH CHECK (bucket_id='menu-photos' AND public.session_verified() AND public.operator_role()='owner'
+        AND split_part(name,'/',1)=public.auth_user_outlet_id());
+  END IF;
+END $$;
+NOTIFY pgrst, 'reload schema';
+
+
+-- NULL means no portion limit. The manual menu switch remains independent.
+ALTER TABLE public.menu_items ADD COLUMN IF NOT EXISTS stock_quantity integer
+  CHECK (stock_quantity IS NULL OR stock_quantity >= 0);
+ALTER TABLE public.order_items ADD COLUMN IF NOT EXISTS portions_reserved integer
+  NOT NULL DEFAULT 0 CHECK (portions_reserved >= 0);
+
+CREATE OR REPLACE FUNCTION public.reserve_menu_portions() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE restaurant text; remaining integer; enabled boolean;
+BEGIN
+  NEW.portions_reserved := 0;
+  IF NEW.menu_item_id IS NULL THEN RETURN NEW; END IF;
+  IF NEW.quantity <= 0 THEN RAISE EXCEPTION 'Invalid dish quantity'; END IF;
+  SELECT outlet_id INTO STRICT restaurant FROM public.orders WHERE id=NEW.order_id;
+  SELECT stock_quantity,available INTO remaining,enabled FROM public.menu_items
+    WHERE id=NEW.menu_item_id AND outlet_id=restaurant FOR UPDATE;
+  IF NOT FOUND OR NOT enabled THEN RAISE EXCEPTION 'Dish disabled or unavailable'; END IF;
+  IF remaining IS NOT NULL THEN
+    IF remaining < NEW.quantity THEN RAISE EXCEPTION 'Insufficient menu stock'; END IF;
+    UPDATE public.menu_items SET stock_quantity=remaining-NEW.quantity
+      WHERE id=NEW.menu_item_id AND outlet_id=restaurant;
+    NEW.portions_reserved := NEW.quantity;
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS reserve_menu_portions ON public.order_items;
+CREATE TRIGGER reserve_menu_portions BEFORE INSERT ON public.order_items
+  FOR EACH ROW EXECUTE FUNCTION public.reserve_menu_portions();
+
+-- Only return portions actually reserved. Merged lines follow their current bill.
+CREATE OR REPLACE FUNCTION public.restore_menu_portions() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE line record;
+BEGIN
+  FOR line IN SELECT id,menu_item_id,portions_reserved FROM public.order_items
+    WHERE order_id=NEW.id AND portions_reserved>0 ORDER BY menu_item_id FOR UPDATE
+  LOOP
+    UPDATE public.menu_items SET stock_quantity=stock_quantity+line.portions_reserved
+      WHERE outlet_id=NEW.outlet_id AND id=line.menu_item_id AND stock_quantity IS NOT NULL;
+    UPDATE public.order_items SET portions_reserved=0 WHERE id=line.id;
+  END LOOP;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS restore_menu_portions ON public.orders;
+CREATE TRIGGER restore_menu_portions AFTER UPDATE OF status ON public.orders
+  FOR EACH ROW WHEN (NEW.status='cancelled' AND OLD.status<>'cancelled')
+  EXECUTE FUNCTION public.restore_menu_portions();
+
+NOTIFY pgrst, 'reload schema';
+
+-- Only owner-created requests can authorize a change. Preserve the original message.
+CREATE OR REPLACE FUNCTION public.guard_brand_request() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF TG_OP='UPDATE' AND OLD.category IS DISTINCT FROM NEW.category THEN
+   RAISE EXCEPTION 'Protected ticket category';
+ END IF;
+ IF NEW.category NOT IN ('Website theme','Website logo','Website theme and logo') THEN RETURN NEW; END IF;
+ IF TG_OP='INSERT' THEN
+   IF public.auth_user_role() IS DISTINCT FROM 'owner' OR NEW.outlet_id IS DISTINCT FROM public.auth_user_outlet_id()
+      OR NEW.status<>'Open' OR jsonb_typeof(NEW.messages)<>'array'
+      OR coalesce(btrim(NEW.messages->0->>'text'),'')='' THEN RAISE EXCEPTION 'Owner request required'; END IF;
+ ELSIF NEW.outlet_id IS DISTINCT FROM OLD.outlet_id OR NEW.id<>OLD.id OR
+       NEW.messages->0 IS DISTINCT FROM OLD.messages->0 OR
+       (OLD.status='Resolved' AND NEW.status<>'Resolved') OR
+       (current_user='authenticated' AND public.auth_user_role()='owner' AND NEW.status<>OLD.status) THEN
+   RAISE EXCEPTION 'Protected branding request';
+ END IF;
+ RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS guard_brand_request ON public.support_tickets;
+CREATE TRIGGER guard_brand_request BEFORE INSERT OR UPDATE ON public.support_tickets
+ FOR EACH ROW EXECUTE FUNCTION public.guard_brand_request();
+
+-- Normal settings writes cannot replace branding, including stale browser forms.
+CREATE OR REPLACE FUNCTION public.guard_site_branding() RETURNS trigger
+LANGUAGE plpgsql SET search_path='' AS $$
+BEGIN
+ IF current_user='authenticated' THEN
+   IF jsonb_typeof(NEW.website_config)<>'object' OR NEW.theme IS DISTINCT FROM OLD.theme OR
+      (NEW.website_config ? 'template' AND NEW.website_config->'template' IS DISTINCT FROM OLD.website_config->'template') OR
+      (NEW.website_config ? 'logoUrl' AND NEW.website_config->'logoUrl' IS DISTINCT FROM OLD.website_config->'logoUrl') THEN
+     RAISE EXCEPTION 'Protected branding. Use a website change request';
+   END IF;
+   NEW.website_config := NEW.website_config || (OLD.website_config - ARRAY(
+     SELECT k FROM jsonb_object_keys(OLD.website_config) k WHERE k NOT IN ('template','logoUrl')
+   ));
+ END IF;
+ RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS guard_site_branding ON public.brand_outlets;
+CREATE TRIGGER guard_site_branding BEFORE UPDATE OF website_config,theme ON public.brand_outlets
+ FOR EACH ROW EXECUTE FUNCTION public.guard_site_branding();
+
+CREATE OR REPLACE FUNCTION public.apply_brand_request(ticket_id text, design text, logo text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE t public.support_tickets; patch jsonb:='{}'; change_design boolean; change_logo boolean;
+BEGIN
+ IF public.session_verified() IS NOT TRUE OR public.auth_user_role() IS DISTINCT FROM 'super_admin'
+ THEN RAISE EXCEPTION 'Super admin required'; END IF;
+ SELECT * INTO STRICT t FROM public.support_tickets WHERE id=ticket_id AND status IN ('Open','In Progress')
+ AND category IN ('Website theme','Website logo','Website theme and logo') FOR UPDATE;
+ change_design:=t.category<>'Website logo';
+ change_logo:=t.category<>'Website theme';
+ IF change_design THEN
+   IF design IS NULL OR design NOT IN ('street-bistro','royal-dine','minimal-cafe','midnight-lounge')
+     THEN RAISE EXCEPTION 'Choose a website theme'; END IF;
+   patch:=patch||jsonb_build_object('template',design);
+ END IF;
+ IF change_logo THEN
+   IF logo IS NULL OR length(logo)>2000100 OR
+     (logo<>'' AND logo !~ '^https://[^[:space:]]+$' AND logo !~ '^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$')
+     THEN RAISE EXCEPTION 'Invalid logo'; END IF;
+   patch:=patch||jsonb_build_object('logoUrl',logo);
+ END IF;
+ UPDATE public.brand_outlets SET website_config=website_config||patch
+ WHERE id=t.outlet_id AND (plan IN ('Growth Suite','Enterprise') OR 'Online Storefront'=ANY(addons));
+ IF NOT FOUND THEN RAISE EXCEPTION 'Website unavailable for this outlet'; END IF;
+ UPDATE public.support_tickets SET status='Resolved',messages=messages||jsonb_build_array(
+   jsonb_build_object('sender','Rakvih Support','text',t.category||' updated.','time',to_char(now() AT TIME ZONE 'Asia/Kolkata','DD Mon YYYY HH24:MI "IST"'))
+ ) WHERE id=t.id;
+END $$;
+REVOKE ALL ON FUNCTION public.apply_brand_request(text,text,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.apply_brand_request(text,text,text) TO authenticated;
+
+-- Protect tables assigned to an upcoming or ongoing two-hour reservation.
+CREATE OR REPLACE FUNCTION public.guard_reserved_table() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ PERFORM 1 FROM public.brand_outlets WHERE id=OLD.outlet_id FOR UPDATE;
+ IF EXISTS(SELECT FROM public.table_reservations r WHERE r.outlet_id=OLD.outlet_id
+   AND r.assigned_table_id=OLD.id AND r.status<>'cancelled'
+   AND (r.starts_at IS NULL OR r.starts_at+interval '2 hours'>now())
+   AND (TG_OP='DELETE' OR r.party_size>NEW.seats OR
+     (r.seating_preference<>'Any' AND r.seating_preference<>NEW.section)))
+ THEN RAISE EXCEPTION 'This table has a reservation. Update the reservation first.'; END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS guard_reserved_table ON public.dining_tables;
+CREATE TRIGGER guard_reserved_table BEFORE DELETE OR UPDATE OF seats,section ON public.dining_tables
+ FOR EACH ROW EXECUTE FUNCTION public.guard_reserved_table();
+NOTIFY pgrst,'reload schema';
 COMMIT;

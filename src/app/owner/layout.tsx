@@ -16,6 +16,7 @@ import {
   LayoutGrid,
   ClipboardList,
   ExternalLink,
+  Sparkles,
 } from "lucide-react";
 import { AdminSidebar, SidebarNavGroup } from "@/components/layout/AdminSidebar";
 import { usePos } from "@/context/PosContext";
@@ -23,6 +24,7 @@ import { hasModuleAccess } from "@/lib/planFeatures";
 
 export default function OwnerPortalLayout({ children }: { children: React.ReactNode }) {
   const {
+    authProfile,
     brandOutlets,
     currentBrandOutlet,
     setActiveBrandId,
@@ -30,6 +32,7 @@ export default function OwnerPortalLayout({ children }: { children: React.ReactN
     orders,
     reservations,
   } = usePos();
+  const isStoreManager = authProfile?.role === "staff" && authProfile?.staffRole === "Store Manager";
   const lowStockCount = inventory.filter((i) => i.currentStock <= i.minThreshold).length;
   const activeOrdersCount = orders.filter((o) => {
     if (o.status === "completed" || o.status === "cancelled") return false;
@@ -54,61 +57,92 @@ export default function OwnerPortalLayout({ children }: { children: React.ReactN
   const hasCrm = hasModuleAccess(currentBrandOutlet, "crm");
   const hasStorefront = hasModuleAccess(currentBrandOutlet, "storefront");
 
-  const groups: SidebarNavGroup[] = [
-    {
-      title: "Overview",
-      items: [
-        { label: "Dashboard", href: "/owner", icon: BarChart3 },
+  const groups: SidebarNavGroup[] = isStoreManager
+    ? [
         {
-          label: "Live Orders",
-          href: "/owner/orders",
-          icon: ClipboardList,
-          badge: activeOrdersCount || undefined,
+          title: "Manager Operations",
+          items: [
+            { label: "Dashboard", href: "/owner", icon: BarChart3 },
+            {
+              label: "Live Orders",
+              href: "/owner/orders",
+              icon: ClipboardList,
+              badge: activeOrdersCount || undefined,
+            },
+            { label: "Sales & GST Reports", href: "/owner/reports", icon: FileSpreadsheet },
+            {
+              label: "Tables & Reservations",
+              href: "/owner/tables",
+              icon: Grid,
+              badge: pendingResCount || undefined,
+            },
+          ],
         },
-        { label: "Sales & GST Reports", href: "/owner/reports", icon: FileSpreadsheet },
-      ],
-    },
-    {
-      title: "Setup & Operations",
-      items: [
-        { label: "Menu & Pricing", href: "/owner/menu", icon: UtensilsCrossed },
+      ]
+    : [
         {
-          label: "Tables & Reservations",
-          href: "/owner/tables",
-          icon: Grid,
-          badge: pendingResCount || undefined,
+          title: "Overview",
+          items: [
+            { label: "Dashboard", href: "/owner", icon: BarChart3 },
+            {
+              label: "Live Orders",
+              href: "/owner/orders",
+              icon: ClipboardList,
+              badge: activeOrdersCount || undefined,
+            },
+            { label: "Sales & GST Reports", href: "/owner/reports", icon: FileSpreadsheet },
+          ],
         },
-        ...(hasInventory
-          ? [
-              {
-                label: "Inventory & Wastage",
-                href: "/owner/inventory",
-                icon: Package,
-                badge: lowStockCount || undefined,
-              },
-            ]
-          : []),
-      ],
-    },
-    {
-      title: "People & Growth",
-      items: [
-        { label: "Staff & Roles", href: "/owner/staff", icon: Users },
-        ...(hasCoupons
-          ? [{ label: "Coupons & Offers", href: "/owner/coupons", icon: Tag }]
-          : []),
-        ...(hasCrm
-          ? [{ label: "CRM & Loyalty", href: "/owner/customers", icon: HeartHandshake }]
-          : []),
-        { label: "Operations", href: "/owner/operations", icon: ClipboardList },
-        { label: "Support", href: "/support", icon: ClipboardList },
-        { label: "Settings", href: "/owner/settings", icon: Settings },
-      ],
-    },
-  ];
+        {
+          title: "Setup & Operations",
+          items: [
+            {
+              label: "Menu & Pricing", href: "/owner/menu", icon: UtensilsCrossed,
+              links: [
+                { label: "Categories", href: "/owner/menu" },
+                { label: "Subcategories", href: "/owner/menu/subcategories" },
+                { label: "Add Menu Item", href: "/owner/menu/add" },
+                { label: "Menu List", href: "/owner/menu/list" },
+                { label: "Menu Stock", href: "/owner/menu/stock" },
+              ],
+            },
+            {
+              label: "Tables & Reservations",
+              href: "/owner/tables",
+              icon: Grid,
+              badge: pendingResCount || undefined,
+            },
+            ...(hasInventory
+              ? [
+                  {
+                    label: "Inventory & Wastage",
+                    href: "/owner/inventory",
+                    icon: Package,
+                    badge: lowStockCount || undefined,
+                  },
+                ]
+              : []),
+          ],
+        },
+        {
+          title: "People & Growth",
+          items: [
+            { label: "Staff & Roles", href: "/owner/staff", icon: Users },
+            ...(hasCoupons
+              ? [{ label: "Coupons & Offers", href: "/owner/coupons", icon: Tag }]
+              : []),
+            { label: "Customers", href: "/owner/customers", icon: Users },
+            { label: "Operations", href: "/owner/operations", icon: ClipboardList },
+            { label: "Plan & Add-ons", href: "/owner/plan", icon: Sparkles },
+            { label: "Support", href: "/owner/support", icon: ClipboardList },
+            { label: "Settings", href: "/owner/settings", icon: Settings },
+          ],
+        },
+      ];
 
   return (
     <AdminSidebar
+      restaurantLogo={currentBrandOutlet?.websiteConfig?.logoUrl}
       brandTitle={currentBrandOutlet?.brandName || "Restaurant Workspace"}
       brandSubtitle={currentBrandOutlet?.outletName || "Owner Back Office"}
       groups={groups}
@@ -156,7 +190,7 @@ export default function OwnerPortalLayout({ children }: { children: React.ReactN
         </div>
       }
     >
-      {children}
+      <div className="owner-workspace">{children}</div>
 
     </AdminSidebar>
   );

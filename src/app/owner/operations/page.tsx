@@ -2,7 +2,16 @@
 import React, { useState, useEffect } from "react";
 import { usePos } from "@/context/PosContext";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
-import { PageHeader } from "@/components/ui/PageHeader";
+import { Banknote, Undo2, CalendarCheck, Monitor, Truck, ShoppingBasket, CookingPot } from "lucide-react";
+const tasks = [
+  { name: "Payments", icon: Banknote, detail: "Split a bill" },
+  { name: "Refunds", icon: Undo2, detail: "Record a refund" },
+  { name: "Day closing", icon: CalendarCheck, detail: "Reconcile cash" },
+  { name: "Local Counter", icon: Monitor, detail: "Offline sales" },
+  { name: "Suppliers", icon: Truck, detail: "Manage contacts" },
+  { name: "Purchases", icon: ShoppingBasket, detail: "Receive stock" },
+  { name: "Recipes", icon: CookingPot, detail: "Link ingredients" },
+];
 import { hasModuleAccess } from "@/lib/planFeatures";
 type Row = Record<string, any>;
 export default function Operations() {
@@ -36,7 +45,8 @@ export default function Operations() {
           query =
             name === "menu_recipes"
               ? query.order("menu_item_id").order("inventory_item_id")
-              : query.order("id");
+              : name === "suppliers" ? query.order("name").order("id")
+              : query.order(name==="order_tenders"?"posted_at":name==="day_closings"?"business_date":"created_at",{ascending:false}).order("id");
           const result = await query;
           if (result.error) {
             error = result.error;
@@ -82,8 +92,8 @@ export default function Operations() {
     }
   }
   const input = "block w-full rounded-xl border border-slate-200 p-3 mt-1 text-sm";
-  const button = "rounded-full bg-green-800 px-5 py-3 font-bold text-white disabled:opacity-50";
-  const panel = "rounded-2xl bg-white border border-slate-200 p-5 space-y-4";
+  const button = "owner-primary";
+  const panel = "owner-card ops-panel space-y-4";
   const field = (name: string, label: string, type = "text", required = true) => (
     <label className="block text-sm font-semibold">
       {label}
@@ -119,59 +129,101 @@ export default function Operations() {
   const remaining = (o: (typeof orders)[number]) =>
     o.total -
     (rows.order_refunds || []).filter((r) => r.order_id === o.id).reduce((n, r) => n + Number(r.amount), 0);
+  const titles: Record<string, string> = {
+    order_tenders: "Payments recorded",
+    order_refunds: "Refund history",
+    day_closings: "Closing history",
+    suppliers: "Supplier directory",
+    purchase_orders: "Purchase history",
+    menu_recipes: "Saved recipes",
+    stock_movements: "Stock movements",
+  };
+  function display(key: string, value: unknown) {
+    if (value == null) return "—";
+    if (key === "order_id") return orders.find((o) => o.id === value)?.orderNumber || "Previous bill";
+    if (key === "menu_item_id") return menuItems.find((m) => m.id === value)?.name || "Previous dish";
+    if (key === "inventory_item_id")
+      return inventory.find((i) => i.id === value)?.name || "Previous ingredient";
+    if (key === "active") return value ? "Active" : "Inactive";
+    if (key.endsWith("_at"))
+      return new Date(String(value)).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+    if (["gross", "refunds", "counted_cash", "expected_cash", "variance", "amount"].includes(key))
+      return "₹" + Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+    return String(value);
+  }
   const log = (name: string, columns: string[]) => (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs">
-        <thead>
-          <tr>
-            {columns.map((c) => (
-              <th className="p-2" key={c}>
-                {c.replaceAll("_", " ")}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {(rows[name] || []).map((r, i) => (
-            <tr key={r.id || i} className="border-t">
-              {columns.map((c) => (
-                <td key={c} className="p-2">
-                  {String(r[c] ?? "")}
-                </td>
+    <div className="ops-log">
+      <h3 className="mb-4 font-extrabold">
+        {titles[name]} ({rows[name]?.length || 0})
+      </h3>
+      {!rows[name]?.length ? (
+        <p className="rounded-2xl bg-[#f6f9f4] p-5 text-sm text-slate-600">No records yet.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr>
+                {columns.map((c) => (
+                  <th key={c}>{c.replace(/_id$/, "").replaceAll("_", " ")}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows[name].map((r, i) => (
+                <tr key={r.id || i}>
+                  {columns.map((c) => (
+                    <td key={c} data-label={c.replace(/_id$/, "").replaceAll("_", " ")}>
+                      {display(c, r[c])}
+                    </td>
+                  ))}
+                </tr>
               ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!rows[name]?.length && <p className="p-3 text-sm text-slate-500">No records yet.</p>}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
+  const pending = orders.filter(
+    (o) => o.paymentStatus === "pending" && o.status !== "cancelled" && !o.offlineQueued,
+  );
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Restaurant Operations"
-        description="Record payments, reconcile cash, receive purchases and maintain recipes."
-      />
-      <nav className="flex flex-wrap gap-2">
-        {[
-          "Payments",
-          ...(authProfile?.role === "owner"
-            ? [
-                "Refunds",
-                "Day closing",
-                "Local Counter",
-                ...(hasModuleAccess(outlet, "inventory") ? ["Suppliers", "Purchases", "Recipes"] : []),
-              ]
-            : []),
-        ].map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={tab === t ? button : "rounded-full border px-5 py-3 bg-white"}
-          >
-            {t}
-          </button>
-        ))}
+    <div className="owner-workspace operations space-y-6">
+      <header className="owner-banner flex flex-wrap items-center justify-between gap-5">
+        <div>
+          <p>{outlet?.outletName}</p>
+          <h1>Restaurant operations</h1>
+        </div>
+        <div className="rounded-2xl border border-white/20 bg-white/10 px-5 py-3">
+          <strong className="text-2xl">{pending.length}</strong>{" "}
+          <span className="text-sm">unpaid {pending.length === 1 ? "bill" : "bills"}</span>
+        </div>
+      </header>
+      <nav className="ops-tasks" aria-label="Operations">
+        {tasks
+          .filter(
+            (t) =>
+              t.name === "Payments" ||
+              (authProfile?.role === "owner" &&
+                (!["Suppliers", "Purchases", "Recipes"].includes(t.name) ||
+                  hasModuleAccess(outlet, "inventory"))),
+          )
+          .map(({ name, icon: Icon, detail }) => (
+            <button
+              key={name}
+              disabled={busy}
+              aria-label={name}
+              aria-pressed={tab === name}
+              onClick={() => {
+                setTab(name);
+                setMessage("");
+              }}
+            >
+              <Icon size={20} />
+              <strong>{name}</strong>
+              <span>{detail}</span>
+            </button>
+          ))}
       </nav>
       {message && (
         <p role="status" className="rounded-xl border bg-white p-4">
@@ -290,7 +342,7 @@ export default function Operations() {
       )}
       {tab === "Payments" && (
         <section className={panel}>
-          <h2 className="text-xl font-bold">Settle a bill with two payment methods</h2>
+          <h2 className="text-xl font-bold">Split payment</h2>
           <p className="text-sm">
             Confirm both payments before recording them. The two amounts must equal the bill total. Discounts
             remain as saved on the bill.
@@ -315,16 +367,14 @@ export default function Operations() {
             {select(
               "ticket",
               "Pending bill",
-              orders
-                .filter((o) => o.paymentStatus === "pending" && o.status !== "cancelled" && !o.offlineQueued)
-                .map((o) => [o.id, billLabel(o)]),
+              pending.map((o) => [o.id, billLabel(o)]),
             )}
             {select("mode1", "First payment method", modes)}
-            {field("amount1", "First amount", "number")}
+            {field("amount1", "First amount (₹)", "number")}
             {select("mode2", "Second payment method", modes)}
-            {field("amount2", "Second amount", "number")}
-            <button className={button} disabled={busy}>
-              Record both payments
+            {field("amount2", "Second amount (₹)", "number")}
+            <button className={button} disabled={busy || !pending.length}>
+              {pending.length ? "Record both payments" : "No unpaid bills"}
             </button>
           </form>
           {log("order_tenders", ["order_id", "mode", "amount", "posted_at"])}

@@ -107,7 +107,7 @@ export function ScrollReveal({
   return (
     <div
       ref={ref}
-      className={className}
+      className={`motion-reduce:!opacity-100 motion-reduce:!transform-none motion-reduce:!filter-none motion-reduce:!transition-none ${className}`}
       style={{
         opacity: visible ? 1 : 0,
         transform: visible ? "translate3d(0, 0, 0) scale(1)" : hiddenTransform,

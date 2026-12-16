@@ -36,6 +36,11 @@ await run(menuStock);
 const workspace = readFileSync("supabase/migrations/20261217_owner_workspace.sql", "utf8");
 await run(workspace);
 await run(workspace);
+for (const file of ["20261216_admin_cms_subadmins","20261216_contact_enquiries","20261218_admin_readiness"]) {
+  const migration=readFileSync("supabase/migrations/"+file+".sql","utf8");
+  await run(migration);
+  await run(migration);
+}
 await run(readFileSync("supabase/seed.sql", "utf8"));
 const uid = "00000000-0000-0000-0000-000000000001";
 const rows = async (s) => (await db.query(s)).rows;
@@ -249,6 +254,9 @@ await run(
     outlet +
     "','Flour','Ingredients','kg',0)",
 );
+await run("select adjust_ingredient('ingredient-local',2,null);select adjust_ingredient('ingredient-local',-2,'Spillage')");
+assert.equal(Number((await rows("select quantity from wastage_logs where item_name='Flour'"))[0].quantity),2);
+await assert.rejects(db.query("select adjust_ingredient('ingredient-local',-1,'Too much')"));
 const supplier = (await rows("select id from suppliers"))[0].id;
 const received =
   "select receive_purchase('" +
@@ -387,6 +395,32 @@ assert.equal((await rows("select consume_limit('test',1,60) ok"))[0].ok, true);
 assert.equal((await rows("select consume_limit('test',1,60) ok"))[0].ok, false);
 await run(`insert into auth.mfa_factors values ('${owner}','verified');set role authenticated`);
 assert.deepEqual(await rows("select * from brand_outlets"), []);
+await run("reset role;insert into coupons(outlet_id,code,discount_type,value,min_order,max_uses) values ('bo-1','FLAT15','flat',15,0,1)");
+const couponTicket=()=>ticket.replace(uid,crypto.randomUUID()).replace('"discount_amount":0','"discount_label":"coupon:FLAT15","discount_amount":15');
+await run(couponTicket());
+await assert.rejects(db.query(couponTicket()),/Coupon limit/);
+const delegate=crypto.randomUUID();
+await run(`reset role; insert into auth.users values ('${delegate}');
+insert into user_profiles(id,email,full_name,role,admin_permissions) values ('${delegate}','agent@example.org','Agent','sub_admin','["tickets"]');
+insert into demo_leads(id,name,email,restaurant_name,phone,city,outlet_type,outlet_count) values
+('paid-a','Owner','paid@example.org','Tea','1234567890','City','Cafe','Core POS'),
+('paid-b','Owner','paid@example.org','Tea','1234567890','City','Cafe','Core POS');
+set app.uid='${delegate}'; set role authenticated;`);
+assert.deepEqual(await rows("select * from brand_outlets"),[]);
+assert.deepEqual(await rows("select * from demo_leads"),[]);
+assert.deepEqual(await rows("select * from billing_events"),[]);
+assert.equal((await rows("select delegated('tickets') ok"))[0].ok,true);
+assert.equal((await rows("select delegated('sales') ok"))[0].ok,false);
+await denied("select change_outlet_access('bo-1','trial','suspended','Agent')");
+await run("reset role");
+const buyer=crypto.randomUUID();
+await run(`insert into auth.users values ('${buyer}')`);
+const paidSql=id=>`select status from activate_paid_restaurant('${id}','${buyer}','Core POS',1000,'{}','${id}','Main','manual:paid-123',118000,'annual')`;
+assert.equal((await rows(paidSql("paid-a")))[0].status,"active");
+await assert.rejects(db.query(paidSql("paid-b")));
+assert.equal((await rows("select count(*)::int n from brand_outlets where slug='paid-b'"))[0].n,0);
+assert.equal((await rows("select status from demo_leads where id='paid-b'"))[0].status,"New");
+await assert.rejects(db.query("select save_outlet_branding('bo-1','{\"template\":\"royal-dine\"}','missing')"));
 await db.close();
 console.log(
   "PASS: schema upgrade, RLS, role boundaries, expired access, idempotent order and renewal, append, merge, settlement, table release, split tenders, refunds, closing, purchasing, recipes and reservations",

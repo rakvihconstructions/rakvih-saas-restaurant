@@ -160,12 +160,10 @@ interface PosContextType {
   addMenuItem: (item: Omit<MenuItem, "id">) => void;
   updateMenuItemPrice: (itemId: string, price: number) => void;
   addTable: (table: Omit<DiningTable, "id" | "status">) => void;
-  adjustInventory: (itemId: string, delta: number) => void;
-  addWastage: (entry: Omit<WastageLog, "id" | "date">) => void;
-  toggleCoupon: (couponId: string) => void;
-  addCoupon: (coupon: Omit<Coupon, "id" | "usageCount">) => void;
-  addStaff: (member: Omit<StaffMember, "id">) => void;
-  toggleStaff: (staffId: string) => void;
+  toggleCoupon: (couponId: string) => Promise<void>;
+  addCoupon: (coupon: Omit<Coupon, "id" | "usageCount">) => Promise<void>;
+  addStaff: (member: Omit<StaffMember, "id">) => Promise<void>;
+  toggleStaff: (staffId: string) => Promise<void>;
 
   // Super Admin & Support
   toggleBrandOutletStatus: (outletId: string) => void;
@@ -275,12 +273,12 @@ export function PosProvider({ children }: { children: React.ReactNode }) {
       ? "workspace"
       : "public";
   return (
-    <Workspace key={scope} scope={scope}>
+    <Workspace key={/^\/(owner|super-admin)(\/|$)/.test(path)?path:scope} scope={scope} path={path}>
       {children}
     </Workspace>
   );
 }
-function Workspace({ children, scope }: { children: React.ReactNode; scope: string }) {
+function Workspace({ children, scope, path }: { children: React.ReactNode; scope: string; path:string }) {
   const [warning, setWarning] = useState("");
   const submitting = React.useRef(false);
   const syncing = React.useRef(false);
@@ -383,6 +381,7 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
       busy = false,
       previousScope = "";
     let channel: ReturnType<ReturnType<typeof getSupabaseBrowserClient>["channel"]> | undefined;
+    const bills=new Map();
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
       if (stopped || busy || !navigator.onLine) return;
@@ -404,7 +403,7 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
             return;
           }
           previousScope = profile.id + ":" + profile.outletId;
-          const db = await supabaseQueries.fetchAllState(profile.outletId || undefined);
+          const db = await supabaseQueries.fetchAllState(profile.outletId || undefined,path,bills);
           if (stopped) return;
           if (!db.brandOutlets) throw Error();
           setAuthProfile(profile);
@@ -456,7 +455,7 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
         }
         setHydrated(true);
       } catch {
-        if (!stopped) setWarning("Unable to refresh. Check your connection.");
+        if (!stopped) setWarning("Unable to refresh. Check your connection and database setup. Retry");
       } finally {
         busy = false;
       }
@@ -482,7 +481,7 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
       window.removeEventListener("online", refresh);
       if (channel) void getSupabaseBrowserClient().removeChannel(channel);
     };
-  }, [scope, setState]);
+  }, [scope, path, setState]);
   useEffect(() => {
     if (!queueKey) return;
     const online = () => {
@@ -981,101 +980,34 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
     [activeBrandId],
   );
 
-  const adjustInventory = useCallback((itemId: string, delta: number) => {
-    let updatedStock = 0;
-    setState((prev) => ({
-      ...prev,
-      inventory: prev.inventory.map((inv) => {
-        if (inv.id !== itemId) return inv;
-        updatedStock = Math.max(0, Number((inv.currentStock + delta).toFixed(1)));
-        return {
-          ...inv,
-          currentStock: updatedStock,
-          lastUpdated: "Just now",
-        };
-      }),
-    }));
-    if (supabaseQueries.isEnabled()) {
-      syncDb(supabaseQueries.updateInventoryStock(itemId, updatedStock));
-    }
-  }, []);
+  const toggleCoupon = useCallback(async (couponId: string) => {
+    const active=!store.current.coupons.find(c=>c.id===couponId)?.active;
+    const rows=await supabaseQueries.toggleCoupon(couponId,active);
+    if(rows?.length!==1)throw Error("Coupon update failed");
+    setState(prev=>({...prev,coupons:prev.coupons.map(c=>c.id===couponId?{...c,active}:c)}));
+  }, [setState]);
 
-  const addWastage = useCallback(
-    (entry: Omit<WastageLog, "id" | "date">) => {
-      const created: WastageLog = {
-        ...entry,
-        outletId: activeBrandId,
-        id: `wst-${Date.now()}`,
-        date: "Just now",
-      };
-      setState((prev) => ({
-        ...prev,
-        wastage: [created, ...prev.wastage],
-      }));
-      if (supabaseQueries.isEnabled()) {
-        syncDb(supabaseQueries.insertWastage(created, activeBrandId));
-      }
-    },
-    [activeBrandId],
-  );
+  const addCoupon = useCallback(async (coupon: Omit<Coupon, "id" | "usageCount">) => {
+    const created:Coupon={...coupon,outletId:activeBrandId,id:crypto.randomUUID(),usageCount:0};
+    const rows=await supabaseQueries.insertCoupon(created,activeBrandId);
+    if(rows?.length!==1)throw Error("Coupon creation failed");
+    setState(prev=>({...prev,coupons:[created,...prev.coupons.filter(c=>c.id!==created.id)]}));
+  }, [activeBrandId,setState]);
 
-  const toggleCoupon = useCallback((couponId: string) => {
-    let nextActive = true;
-    setState((prev) => ({
-      ...prev,
-      coupons: prev.coupons.map((c) => {
-        if (c.id !== couponId) return c;
-        nextActive = !c.active;
-        return { ...c, active: nextActive };
-      }),
-    }));
-    if (supabaseQueries.isEnabled()) {
-      syncDb(supabaseQueries.toggleCoupon(couponId, nextActive));
-    }
-  }, []);
+  const addStaff=useCallback(async(member:Omit<StaffMember,"id">)=>{
+    const created={...member,outletId:activeBrandId,id:crypto.randomUUID()};
+    const rows=await supabaseQueries.insertStaff(created,activeBrandId);
+    if(!Array.isArray(rows)||rows.length!==1)throw Error();
+    window.dispatchEvent(new Event("rk-refresh"));
+  },[activeBrandId]);
 
-  const addCoupon = useCallback(
-    (coupon: Omit<Coupon, "id" | "usageCount">) => {
-      const created: Coupon = { ...coupon, outletId: activeBrandId, id: `cp-${Date.now()}`, usageCount: 0 };
-      setState((prev) => ({
-        ...prev,
-        coupons: [created, ...prev.coupons],
-      }));
-      if (supabaseQueries.isEnabled()) {
-        syncDb(supabaseQueries.insertCoupon(created, activeBrandId));
-      }
-    },
-    [activeBrandId],
-  );
-
-  const addStaff = useCallback(
-    (member: Omit<StaffMember, "id">) => {
-      const created: StaffMember = { ...member, outletId: activeBrandId, id: `st-${Date.now()}` };
-      setState((prev) => ({
-        ...prev,
-        staff: [created, ...prev.staff],
-      }));
-      if (supabaseQueries.isEnabled()) {
-        syncDb(supabaseQueries.insertStaff(created, activeBrandId));
-      }
-    },
-    [activeBrandId],
-  );
-
-  const toggleStaff = useCallback((staffId: string) => {
-    let nextActive = true;
-    setState((prev) => ({
-      ...prev,
-      staff: prev.staff.map((s) => {
-        if (s.id !== staffId) return s;
-        nextActive = !s.active;
-        return { ...s, active: nextActive };
-      }),
-    }));
-    if (supabaseQueries.isEnabled()) {
-      syncDb(supabaseQueries.toggleStaff(staffId, nextActive));
-    }
-  }, []);
+  const toggleStaff=useCallback(async(id:string)=>{
+    const entry=store.current.staff.find(s=>s.id===id);
+    if(!entry||entry.role==="Owner")throw Error();
+    const rows=await supabaseQueries.toggleStaff(id,!entry.active);
+    if(!Array.isArray(rows)||rows.length!==1)throw Error();
+    window.dispatchEvent(new Event("rk-refresh"));
+  },[]);
 
   // Super Admin & Support
   const markOutletInvoicePaid = async (outletId: string, _mode?: string, reference?: string) => {
@@ -1427,8 +1359,7 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
         addMenuItem,
         updateMenuItemPrice,
         addTable,
-        adjustInventory,
-        addWastage,
+
         toggleCoupon,
         addCoupon,
         addStaff,
@@ -1452,7 +1383,7 @@ function Workspace({ children, scope }: { children: React.ReactNode; scope: stri
       {warning && (
         <button
           role="alert"
-          onClick={() => setWarning("")}
+          onClick={() => {setWarning("");window.dispatchEvent(new Event("rk-refresh"));}}
           className="fixed z-[999] bottom-5 left-4 max-w-xs p-4 rounded-xl bg-amber-100 shadow text-sm text-amber-950"
         >
           {warning} ×

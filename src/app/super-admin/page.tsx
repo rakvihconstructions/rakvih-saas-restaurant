@@ -13,31 +13,46 @@ import {
   Globe,
   CheckCircle2,
 } from "lucide-react";
+import { canManage } from "@/lib/adminAccess";
 import { usePos } from "@/context/PosContext";
 import { StatCard } from "@/components/ui/StatCard";
 import { PageHeader } from "@/components/ui/PageHeader";
 
-import { supabaseRest } from "@/lib/supabase/client";
+import { readPages } from "@/lib/supabase/queries";
 import { getOutletAccessState } from "@/lib/subscription";
 export default function SuperAdminOverviewPage() {
-  const { brandOutlets, demoLeads, tickets } = usePos();
+  const { brandOutlets, demoLeads, tickets, authProfile } = usePos();
 
+  const [failed, setFailed] = React.useState(false);
   const [payments, setPayments] = React.useState<{ paid_at: string; amount_paise: number }[]>([]);
   React.useEffect(() => {
-    supabaseRest<typeof payments>("billing_events", {
-      query: "select=paid_at,amount_paise&order=paid_at.desc",
-    })
-      .then((rows) => setPayments(rows || []))
-      .catch(() => setPayments([]));
+    let live = true;
+    readPages<(typeof payments)[number]>(
+      "billing_events",
+      "select=paid_at,amount_paise&order=paid_at.desc,reference.asc",
+    )
+      .then((rows) => {
+        if (live) setPayments(rows);
+      })
+      .catch(() => {
+        if (live) setFailed(true);
+      });
+    return () => {
+      live = false;
+    };
   }, []);
   const REVENUE_SERIES = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date();
-    d.setDate(1);
-    d.setMonth(d.getMonth() - 5 + i);
+    const d = new Date(Date.now() + 19800000);
+    d.setUTCDate(15);
+    d.setUTCMonth(d.getUTCMonth() - 5 + i);
     return {
-      month: d.toLocaleDateString("en-IN", { month: "short" }),
+      month: d.toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" }),
       amount: payments
-        .filter((p) => new Date(p.paid_at).toISOString().slice(0, 7) === d.toISOString().slice(0, 7))
+        .filter(
+          (p) =>
+            new Date(Date.parse(p.paid_at) + 19800000).toISOString().slice(0, 7) ===
+            d.toISOString().slice(0, 7),
+        )
         .reduce((s, p) => s + p.amount_paise / 100, 0),
     };
   });
@@ -79,17 +94,20 @@ export default function SuperAdminOverviewPage() {
 
   return (
     <div className="space-y-6">
+      {failed && <p role="alert">Revenue data unavailable. Reload to retry.</p>}
       <PageHeader
         title="Platform Command Center"
         description="Executive snapshot of SaaS revenue, active restaurant outlets, live storefronts, and support activity."
         action={
-          <Link
-            href="/super-admin/integrations"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#E7F9EC] border border-[#BFEAC9] text-[#1E873C] text-xs font-extrabold"
-          >
-            <Activity className="w-3.5 h-3.5" />
-            <span>View system health</span>
-          </Link>
+          authProfile?.role === "super_admin" && (
+            <Link
+              href="/super-admin/integrations"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#E7F9EC] border border-[#BFEAC9] text-[#1E873C] text-xs font-extrabold"
+            >
+              <Activity className="w-3.5 h-3.5" />
+              <span>View system health</span>
+            </Link>
+          )
         }
       />
 
@@ -115,29 +133,33 @@ export default function SuperAdminOverviewPage() {
           iconColor="text-[#1E873C]"
           sparkColor="green"
         />
-        <StatCard
-          label="Sales Pipeline"
-          value={demoLeads.length}
-          subtext="Incoming website demo requests"
-          subtextTone="positive"
-          icon={Users}
-          iconBg="bg-[#E5DCFF]"
-          iconColor="text-[#6D4AFF]"
-          sparkColor="lavender"
-        />
-        <StatCard
-          label="Open Support Queue"
-          value={openTickets}
-          subtext={`${tickets.length} total platform tickets`}
-          subtextTone={openTickets > 0 ? "warning" : "neutral"}
-          icon={LifeBuoy}
-          iconBg="bg-[#D9F8E5]"
-          iconColor="text-[#1E873C]"
-          sparkColor="mint"
-        />
+        {canManage(authProfile, "sales") && (
+          <StatCard
+            label="Sales Pipeline"
+            value={demoLeads.length}
+            subtext="Incoming website demo requests"
+            subtextTone="positive"
+            icon={Users}
+            iconBg="bg-[#E5DCFF]"
+            iconColor="text-[#6D4AFF]"
+            sparkColor="lavender"
+          />
+        )}
+        {canManage(authProfile, "tickets") && (
+          <StatCard
+            label="Open Support Queue"
+            value={openTickets}
+            subtext={`${tickets.length} total platform tickets`}
+            subtextTone={openTickets > 0 ? "warning" : "neutral"}
+            icon={LifeBuoy}
+            iconBg="bg-[#D9F8E5]"
+            iconColor="text-[#1E873C]"
+            sparkColor="mint"
+          />
+        )}
       </div>
 
-      {overdueCount > 0 && (
+      {canManage(authProfile, "invoices") && overdueCount > 0 && (
         <div className="p-4 rounded-3xl bg-[#FFF6DE] border border-[#F6D57E] flex flex-wrap items-center justify-between gap-3 text-sm text-[#78350F]">
           <div className="flex items-center gap-2.5">
             <AlertTriangle className="w-5 h-5 text-[#D97706] shrink-0" />
@@ -225,59 +247,66 @@ export default function SuperAdminOverviewPage() {
         <div className="lg:col-span-7 bg-white rounded-3xl border border-[#E6F1E0] shadow-soft p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-extrabold text-[#16212E]">Recent Provisioned Outlets</h2>
-            <Link
-              href="/super-admin/outlets"
-              className="text-xs font-extrabold text-[#1E873C] inline-flex items-center gap-1"
-            >
-              Manage All <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            {canManage(authProfile, "outlets") && (
+              <Link
+                href="/super-admin/outlets"
+                className="text-xs font-extrabold text-[#1E873C] inline-flex items-center gap-1"
+              >
+                Manage All <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
           </div>
           <div className="divide-y divide-[#F0F6ED]">
-            {brandOutlets.slice(0, 4).map((o) => (
-              <div key={o.id} className="py-3 flex items-center justify-between gap-3 text-sm">
-                <div>
-                  <p className="font-extrabold text-[#16212E]">{o.brandName}</p>
-                  <p className="text-xs text-[#64748B]">
-                    {o.outletName} · {o.city} · <span className="font-mono">/r/{o.slug}</span>
-                  </p>
+            {brandOutlets
+              .slice(-4)
+              .reverse()
+              .map((o) => (
+                <div key={o.id} className="py-3 flex items-center justify-between gap-3 text-sm">
+                  <div>
+                    <p className="font-extrabold text-[#16212E]">{o.brandName}</p>
+                    <p className="text-xs text-[#64748B]">
+                      {o.outletName} · {o.city} · <span className="font-mono">/r/{o.slug}</span>
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className="px-2.5 py-1 rounded-full bg-[#ECF9E6] text-xs font-extrabold text-[#1E873C]">
+                      {o.plan}
+                    </span>
+                    <p className="text-[11px] text-[#7C8E84] mt-0.5 uppercase">{o.status}</p>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <span className="px-2.5 py-1 rounded-full bg-[#ECF9E6] text-xs font-extrabold text-[#1E873C]">
-                    {o.plan}
-                  </span>
-                  <p className="text-[11px] text-[#7C8E84] mt-0.5 uppercase">{o.status}</p>
-                </div>
-              </div>
-            ))}
+              ))}
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-white rounded-3xl border border-[#E6F1E0] shadow-soft p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-extrabold text-[#16212E]">Latest Demo Leads</h2>
-            <Link
-              href="/super-admin/sales"
-              className="text-xs font-extrabold text-[#1E873C] inline-flex items-center gap-1"
-            >
-              Open Pipeline <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-          <div className="space-y-3">
-            {demoLeads.slice(0, 4).map((lead) => (
-              <div key={lead.id} className="p-3.5 rounded-2xl bg-[#F7FCF4] border border-[#E4F0DF]">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-extrabold text-[#16212E]">{lead.restaurantName}</p>
-                  <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#DCEAD5] text-[10px] font-extrabold text-[#1E873C]">
-                    {lead.status}
-                  </span>
+        {canManage(authProfile, "sales") && (
+          <div className="lg:col-span-5 bg-white rounded-3xl border border-[#E6F1E0] shadow-soft p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-extrabold text-[#16212E]">Latest Demo Leads</h2>
+              <Link
+                href="/super-admin/sales"
+                className="text-xs font-extrabold text-[#1E873C] inline-flex items-center gap-1"
+              >
+                Open Pipeline <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+            <div className="space-y-3">
+              {demoLeads.slice(0, 4).map((lead) => (
+                <div key={lead.id} className="p-3.5 rounded-2xl bg-[#F7FCF4] border border-[#E4F0DF]">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-extrabold text-[#16212E]">{lead.restaurantName}</p>
+                    <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#DCEAD5] text-[10px] font-extrabold text-[#1E873C]">
+                      {lead.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] mt-0.5">
+                    {lead.name} · {lead.city || "India"} · {lead.outletCount}
+                  </p>
                 </div>
-                <p className="text-xs text-[#64748B] mt-0.5">
-                  {lead.name} · {lead.city || "India"} · {lead.outletCount}
-                </p>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

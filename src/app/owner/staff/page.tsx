@@ -65,21 +65,23 @@ export default function OwnerStaffPage() {
 
   const loadStaffLogins = () => {
     fetch("/api/owner/staff-auth", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
       .then((json) => {
         if (json?.users) setAuthUsers(json.users);
       })
-      .catch(() => {});
+      .catch(() => setAuthErr("Could not load login accounts. Refresh to retry."));
   };
 
   useEffect(() => {
     loadStaffLogins();
   }, []);
 
-  const handleAdd = (e: React.FormEvent) => {
+  const [directoryBusy,setDirectoryBusy]=useState(false);
+  const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
-    addStaff({
+    if(directoryBusy)return;setDirectoryBusy(true);setAuthErr("");
+    try{await addStaff({
       ...form,
       active: true,
       permissions:
@@ -87,8 +89,9 @@ export default function OwnerStaffPage() {
           ? ["Owner Sub-Admin", "Reports", "Orders", "Tables", "POS/KDS"]
           : form.role === "Cashier"
             ? ["POS Billing", "KOT", "Reprint Bill"]
-            : ["Captain App", "Table Orders"],
+            : form.role==="Head Chef"?["Kitchen Display"]:["Captain App", "Table Orders"],
     });
+    }catch{setAuthErr("Could not save staff member.");return}finally{setDirectoryBusy(false)}
     setForm({
       name: "",
       role: "Captain",
@@ -459,7 +462,8 @@ export default function OwnerStaffPage() {
                   <p className="text-xs text-gray-500 mt-0.5">{s.phone}</p>
                 </div>
                 <button
-                  onClick={() => toggleStaff(s.id)}
+                  disabled={directoryBusy||s.role==="Owner"}
+                  onClick={async()=>{setDirectoryBusy(true);setAuthErr("");try{await toggleStaff(s.id);loadStaffLogins()}catch{setAuthErr("Staff access was not changed.")}finally{setDirectoryBusy(false)}}}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
                     s.active ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-500"
                   }`}

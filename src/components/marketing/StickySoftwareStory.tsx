@@ -10,6 +10,7 @@ import {
   Package,
   BarChart3,
 } from "lucide-react";
+import { ScrollReveal } from "./ScrollMotion";
 
 const STORY_STEPS: {
   num: string;
@@ -34,8 +35,7 @@ const STORY_STEPS: {
       "GST calculation and printed receipts",
       "Customer details saved through the POS",
     ],
-    image:
-      "/images/hero-slide-1-pos.png",
+    image: "/images/hero-slide-1-pos.png",
     imageAlt: "Restaurant POS software on counter and mobile screens",
     metricBadge: "Counter POS",
     captionTitle: "From first order to final receipt",
@@ -52,8 +52,7 @@ const STORY_STEPS: {
       "Kitchen tickets with preparation status",
       "Ready orders on the counter token display",
     ],
-    image:
-      "/images/hero-slide-3-dining.jpg",
+    image: "/images/hero-slide-3-dining.jpg",
     imageAlt: "Restaurant dining and table service setting",
     metricBadge: "Kitchen Display & Waiter App",
     captionTitle: "Order taken. Kitchen informed.",
@@ -87,8 +86,7 @@ const STORY_STEPS: {
       "Payment totals and cash reconciliation",
       "Day closing and Z-report records",
     ],
-    image:
-      "/images/hero-slide-1-pos.png",
+    image: "/images/hero-slide-1-pos.png",
     imageAlt: "Restaurant management software across counter and owner devices",
     metricBadge: "Owner Dashboard",
     captionTitle: "A clearer view at the end of service",
@@ -102,57 +100,63 @@ export function StickySoftwareStory() {
   const stepRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
-    let observers: IntersectionObserver[] = [];
-    const observeSteps = () => {
-      observers.forEach((observer) => observer.disconnect());
-      // Vertical percentage root margins use viewport width. Use pixels so
-      // the active band stays in the viewport on wide desktop screens too.
-      const rootMargin = `-${Math.round(window.innerHeight * 0.32)}px 0px -${Math.round(window.innerHeight * 0.4)}px 0px`;
-      observers = stepRefs.current.flatMap((element, index) => {
-        if (!element) return [];
-        const observer = new IntersectionObserver(([entry]) => {
-          if (entry.isIntersecting) setActiveIndex(index);
-        }, { rootMargin, threshold: 0.1 });
-        observer.observe(element);
-        return [observer];
+    let frame=0;
+    const onScroll=()=>{
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{
+        const center=window.innerHeight/2;
+        const distances=stepRefs.current.map(el=>{
+          if(!el)return Infinity;
+          const rect=el.getBoundingClientRect();
+          return Math.abs(rect.top+rect.height/2-center);
+        });
+        const nearest=Math.min(...distances);
+        if(nearest<center*0.65)setActiveIndex(distances.indexOf(nearest));
       });
     };
-    observeSteps();
-    window.addEventListener("resize", observeSteps);
-    return () => {
-      observers.forEach((observer) => observer.disconnect());
-      window.removeEventListener("resize", observeSteps);
+    onScroll();
+    window.addEventListener("scroll",onScroll,{passive:true});
+    window.addEventListener("resize",onScroll);
+    return ()=>{
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll",onScroll);
+      window.removeEventListener("resize",onScroll);
     };
   }, []);
 
   const current = STORY_STEPS[activeIndex] || STORY_STEPS[0];
 
   return (
-    <section id="tour" className="scroll-mt-20 relative py-20 sm:py-28 bg-white border-b border-[#DCECC9]">
+    <section id="tour" className="scroll-mt-20 relative py-8 sm:py-12 bg-white border-b border-[#DCECC9]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Heading */}
-        <div className="max-w-2xl mb-14">
-          <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#247634] mb-2">
+        <ScrollReveal direction="up" distance={24} className="max-w-2xl mb-7">
+          <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#247634] mb-1.5">
             Platform Walkthrough
           </p>
           <h2 className="text-3xl sm:text-4xl font-extrabold text-[#0B2317] tracking-[-0.025em]">
             Built for every shift — from{" "}
             <span className="text-[#2E9240]">morning prep to closing Z-Report.</span>
           </h2>
-          <p className="mt-3 text-sm sm:text-base text-[#445B4E]">
-            Scroll or select a stage to explore how Rakvih Software brings counter billing, kitchen service, ingredient stock and owner reports into your restaurant workspace.
+          <p className="mt-2 text-sm sm:text-base text-[#445B4E]">
+            Select a stage to explore how Rakvih Software brings counter billing, kitchen service, ingredient stock and owner reports into your restaurant workspace.
           </p>
-        </div>
+        </ScrollReveal>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-          {/* Left: Scrollable Story Steps */}
-          <div className="lg:col-span-5 space-y-6 lg:space-y-20 lg:py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+          {/* Left: Story Steps */}
+          <div className="lg:col-span-5 flex flex-col gap-4">
             {STORY_STEPS.map((step, idx) => {
               const Icon = step.icon;
               const isActive = idx === activeIndex;
               return (
-                <div
+                <ScrollReveal
                   key={step.num}
+                  direction={idx % 2 === 0 ? "right" : "left"}
+                  distance={28}
+                  delay={idx * 70}
+                >
+                <div
                   ref={(el) => {
                     stepRefs.current[idx] = el;
                   }}
@@ -167,18 +171,18 @@ export function StickySoftwareStory() {
                   tabIndex={0}
                   aria-pressed={isActive}
                   aria-label={`Explore ${step.tag}`}
-                  className={`cursor-pointer rounded-3xl p-6 border transition-all duration-500 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#247634] ${
+                  className={`cursor-pointer rounded-2xl p-4 sm:p-5 border transition-all duration-300 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#247634] ${
                     isActive
-                      ? "bg-[#F4FAF0] border-[#2E9240] shadow-[0_20px_50px_-18px_rgba(14,51,32,0.22)] lg:translate-x-2"
-                      : "bg-white border-[#E4F0DA] opacity-75 hover:opacity-100"
+                      ? "bg-[#F2FAE6] border-[#2E9240] shadow-[0_16px_40px_-16px_rgba(36,118,52,0.28)] lg:translate-x-1.5"
+                      : "bg-white border-[#E4F0DA] opacity-80 hover:opacity-100 hover:border-[#9BD966]"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center justify-between gap-2 mb-2">
                     <span
-                      className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-extrabold ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold transition-colors ${
                         isActive
-                          ? "bg-[#0B2919] text-[#8CF29E]"
-                          : "bg-[#EFF8E2] text-[#1E7E36]"
+                          ? "bg-[#2E9240] text-white"
+                          : "bg-[#EFF8E2] text-[#247634]"
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -189,27 +193,27 @@ export function StickySoftwareStory() {
                     </span>
                   </div>
 
-                  <h3 className="text-xl font-extrabold text-[#0B2317] leading-snug">
+                  <h3 className="text-lg font-extrabold text-[#0B2317] leading-snug">
                     {step.title}
                   </h3>
-                  <p className="mt-2.5 text-sm text-[#445B4E] leading-relaxed">
+                  <p className="mt-1.5 text-xs sm:text-sm text-[#445B4E] leading-relaxed">
                     {step.desc}
                   </p>
 
-                  <div className="mt-4 space-y-2">
+                  <div className="mt-3 space-y-1.5">
                     {step.bullets.map((b) => (
                       <div
                         key={b}
                         className="flex items-center gap-2 text-xs font-bold text-[#132E20]"
                       >
-                        <CheckCircle2 className="w-4 h-4 text-[#2E9240] shrink-0" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[#2E9240] shrink-0" />
                         <span>{b}</span>
                       </div>
                     ))}
                   </div>
 
                   {/* Mobile inline photographic stage */}
-                  <div className="mt-5 lg:hidden relative h-56 rounded-2xl overflow-hidden border border-[#DCECC9]">
+                  <div className="mt-4 lg:hidden relative h-52 rounded-2xl overflow-hidden border border-[#DCECC9]">
                     <img
                       src={step.image}
                       alt={step.imageAlt}
@@ -224,28 +228,29 @@ export function StickySoftwareStory() {
                       }}
                     />
                     <div className="absolute bottom-3 left-3 right-3 text-white">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#38AA4C] text-[10px] font-extrabold mb-1">
+                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#2E9240] text-[10px] font-extrabold mb-1">
                         {step.metricBadge}
                       </span>
                       <p className="text-xs font-extrabold">{step.captionTitle}</p>
                     </div>
                   </div>
                 </div>
+                </ScrollReveal>
               );
             })}
           </div>
 
-          {/* Right: Pinned Deep-Emerald Luxury Stage (Desktop) */}
-          <div className="hidden lg:block lg:col-span-7 sticky top-28">
+          {/* Right: Sticky Deep-Emerald Stage sized to match the visible cards on screen */}
+          <div className="hidden lg:flex lg:col-span-7 lg:sticky lg:top-24 flex-col">
             <div
               style={{
                 background:
                   "linear-gradient(145deg, #092416 0%, #103A24 55%, #0B2A1A 100%)",
               }}
-              className="rounded-[34px] p-5 border border-emerald-400/25 shadow-[0_32px_80px_-20px_rgba(4,20,12,0.5)] space-y-4"
+              className="flex flex-col h-[calc(100vh-7.5rem)] min-h-[540px] max-h-[660px] rounded-[30px] p-5 border border-emerald-400/25 shadow-[0_32px_80px_-20px_rgba(4,20,12,0.5)] gap-4"
             >
               {/* Stage Stepper Dots */}
-              <div className="flex items-center justify-between px-2">
+              <div className="flex items-center justify-between px-1 shrink-0">
                 <div className="flex items-center gap-2">
                   {STORY_STEPS.map((s, idx) => (
                     <button
@@ -254,7 +259,7 @@ export function StickySoftwareStory() {
                       onClick={() => setActiveIndex(idx)}
                       className={`h-2.5 rounded-full transition-all duration-300 ${
                         idx === activeIndex
-                          ? "w-10 bg-gradient-to-r from-[#7CE88F] to-[#F8C146]"
+                          ? "w-10 bg-gradient-to-r from-[#39A94B] to-[#9BD966]"
                           : "w-2.5 bg-emerald-200/30 hover:bg-emerald-200/55"
                       }`}
                       aria-label={`View ${s.tag}`}
@@ -262,13 +267,13 @@ export function StickySoftwareStory() {
                     />
                   ))}
                 </div>
-                <span className="text-xs font-extrabold text-[#8CF29E] tabular-nums">
+                <span className="text-xs font-extrabold text-[#9BD966] tabular-nums">
                   {current.num} · {current.tag}
                 </span>
               </div>
 
-              {/* Crossfading Real Hospitality Photography Frame */}
-              <div className="relative h-[430px] rounded-[24px] overflow-hidden border border-emerald-300/20 bg-[#071D12]">
+              {/* Crossfading Photography Frame filling the sticky stage */}
+              <div className="relative flex-1 min-h-0 rounded-[22px] overflow-hidden border border-emerald-300/20 bg-[#071D12]">
                 {STORY_STEPS.map((step, idx) => {
                   const isCurrent = idx === activeIndex;
                   return (
@@ -284,7 +289,7 @@ export function StickySoftwareStory() {
                       <img
                         src={step.image}
                         alt={step.imageAlt}
-                        className={`w-full h-full object-cover ${
+                        className={`w-full h-full object-cover object-center ${
                           isCurrent ? "animate-ken-burns motion-reduce:animate-none" : ""
                         }`}
                       />
@@ -292,7 +297,7 @@ export function StickySoftwareStory() {
                         className="absolute inset-0"
                         style={{
                           background:
-                            "linear-gradient(180deg, rgba(7,29,18,0.1) 0%, rgba(7,29,18,0.18) 45%, rgba(7,29,18,0.88) 100%)",
+                            "linear-gradient(180deg, rgba(7,29,18,0.1) 0%, rgba(7,29,18,0.16) 50%, rgba(7,29,18,0.88) 100%)",
                         }}
                       />
                     </div>
@@ -300,7 +305,7 @@ export function StickySoftwareStory() {
                 })}
 
                 {/* Top-Right Metric Badge */}
-                <div className="absolute top-4 right-4 z-20 px-3.5 py-1.5 rounded-full bg-[#092416]/90 backdrop-blur-md border border-emerald-300/30 text-xs font-extrabold text-[#8CF29E] shadow-soft">
+                <div className="absolute top-4 right-4 z-20 px-3.5 py-1.5 rounded-full bg-[#092416]/90 backdrop-blur-md border border-emerald-300/30 text-xs font-extrabold text-[#9BD966] shadow-soft">
                   {current.metricBadge}
                 </div>
 
@@ -310,7 +315,7 @@ export function StickySoftwareStory() {
                   className="absolute inset-x-4 bottom-4 z-20 rounded-2xl bg-[#071D12]/90 backdrop-blur-xl border border-emerald-300/25 p-4 shadow-elevated flex items-center justify-between gap-4 animate-fade-up motion-reduce:animate-none motion-reduce:opacity-100"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-400/15 border border-emerald-300/25 text-[#7CE88F] flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#39A94B]/20 border border-[#63C24B]/35 text-[#9BD966] flex items-center justify-center shrink-0">
                       <current.icon className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
@@ -324,7 +329,7 @@ export function StickySoftwareStory() {
                   </div>
                   <Link
                     href="/contact"
-                    className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#7CE88F] to-[#43C45B] text-[#072013] text-xs font-extrabold shadow-brand hover:brightness-105 transition"
+                    className="demo-link shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-extrabold"
                   >
                     Contact us <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
@@ -332,7 +337,7 @@ export function StickySoftwareStory() {
               </div>
 
               {/* Bottom Action Bar */}
-              <div className="flex items-center justify-between px-2 pt-1">
+              <div className="flex items-center justify-between px-1 pt-0.5 shrink-0">
                 <p className="text-xs font-semibold text-emerald-100/75">
                   Explore the tools that fit your restaurant and team.
                 </p>

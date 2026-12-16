@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Utensils, CreditCard, Printer, Table2, ListPlus, Send, Clock, Bell, CookingPot, HandPlatter, Settings, Users, ClipboardCheck, Receipt, Smartphone, ChefHat, BarChart3, Check, ArrowUpRight, ShieldCheck, WifiOff } from "lucide-react";
 import Link from "next/link";
-import { ScrollReveal } from "./ScrollMotion";
+import { ScrollReveal, ScrollTiltShowcase, ScrollParallaxTrack } from "./ScrollMotion";
 
 const ROLES = [
   {
@@ -44,6 +44,17 @@ const ROLES = [
   },
 ];
 
+const WORKFLOW_TAGS = [
+  "Counter POS Billing",
+  "Tableside Waiter App",
+  "Live Kitchen Display",
+  "Pickup Token Screen",
+  "GST & Z-Reports",
+  "Recipe Stock Tracking",
+  "Role-Based Access",
+  "Offline Wi-Fi Mode",
+];
+
 function RolePreview({ index }: { index: number }) {
   return (
     <span aria-hidden="true" className="role-preview">
@@ -59,75 +70,85 @@ export function TeamWorkspace() {
   const [active, setActive] = useState(0);
   const role = ROLES[active];
   return (
-    <section className="team-stage relative overflow-hidden px-5 py-20 sm:px-8 sm:py-28">
-      <div aria-hidden="true" className="pointer-events-none absolute -right-32 top-0 h-96 w-96 rounded-full bg-green-400/10 blur-3xl" />
+    <section className="team-stage relative overflow-hidden px-5 py-8 sm:px-8 sm:py-12">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-32 top-0 h-96 w-96 rounded-full bg-[#39A94B]/15 blur-3xl animate-aurora" />
       <div className="relative mx-auto max-w-7xl">
-        <ScrollReveal>
+        <ScrollReveal direction="scale" delay={0}>
           <div className="max-w-3xl">
-            <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#b9fa99]">One restaurant. A connected team.</p>
-            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-6xl">A workspace for <em className="font-serif font-normal text-[#bcf59b]">your team.</em></h2>
-            <p className="mt-5 leading-8 text-green-100/80">Select a role to see how each person handles their part of a shift.</p>
+            <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#9BD966]">One restaurant. A connected team.</p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">A workspace for <em className="font-serif font-normal text-[#9BD966]">your team.</em></h2>
+            <p className="mt-3 text-sm leading-7 text-green-100/80 sm:text-base">Select a role to see how each person handles their part of a shift.</p>
           </div>
         </ScrollReveal>
-        <div className="mt-10 grid grid-cols-2 gap-3 lg:grid-cols-4" role="tablist" aria-label="Restaurant team workspaces">
+
+        {/* Scroll-driven horizontal parallax ribbon unique to Team Workspace */}
+        <div className="mt-5">
+          <ScrollParallaxTrack items={WORKFLOW_TAGS} direction={1} dark />
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4" role="tablist" aria-label="Restaurant team workspaces">
           {ROLES.map(({ label, icon: Icon }, index) => (
-            <button key={label} type="button" role="tab" id={`team-tab-${index}`} aria-selected={index === active} aria-controls="team-workspace-panel"
-              tabIndex={index === active ? 0 : -1}
-              onClick={() => setActive(index)}
-              onKeyDown={(event) => {
-                let next = index;
-                if (event.key === "ArrowRight") next = (index + 1) % ROLES.length;
-                else if (event.key === "ArrowLeft") next = (index + ROLES.length - 1) % ROLES.length;
-                else if (event.key === "Home") next = 0;
-                else if (event.key === "End") next = ROLES.length - 1;
-                else return;
-                event.preventDefault();
-                setActive(next);
-                document.getElementById(`team-tab-${next}`)?.focus();
-              }}
-              className="role-card">
-              <span className="flex items-center justify-between"><Icon size={20}/><span className="font-mono text-xs">0{index+1}</span></span>
-              <RolePreview index={index}/>
-              <span className="flex items-center justify-between gap-1">{label}<ArrowUpRight className="shrink-0" size={16}/></span>
-            </button>
+            <ScrollReveal key={label} direction="up" distance={26} delay={index * 80} className="h-full">
+              <button type="button" role="tab" id={`team-tab-${index}`} aria-selected={index === active} aria-controls="team-workspace-panel"
+                tabIndex={index === active ? 0 : -1}
+                onClick={() => setActive(index)}
+                onKeyDown={(event) => {
+                  let next = index;
+                  if (event.key === "ArrowRight") next = (index + 1) % ROLES.length;
+                  else if (event.key === "ArrowLeft") next = (index + ROLES.length - 1) % ROLES.length;
+                  else if (event.key === "Home") next = 0;
+                  else if (event.key === "End") next = ROLES.length - 1;
+                  else return;
+                  event.preventDefault();
+                  setActive(next);
+                  document.getElementById(`team-tab-${next}`)?.focus();
+                }}
+                className="role-card w-full h-full">
+                <span className="flex items-center justify-between"><Icon size={20}/><span className="font-mono text-xs opacity-85">0{index+1}</span></span>
+                <RolePreview index={index}/>
+                <span className="flex items-center justify-between gap-1">{label}<ArrowUpRight className="shrink-0 transition-transform duration-300" size={16}/></span>
+              </button>
+            </ScrollReveal>
           ))}
         </div>
-        <div id="team-workspace-panel" role="tabpanel" aria-labelledby={`team-tab-${active}`} tabIndex={0} className="mt-6 grid overflow-hidden rounded-[2rem] bg-[#fffdf4] shadow-elevated lg:grid-cols-2">
-          <div key={`copy-${active}`} className="self-center p-6 motion-safe:animate-fade-up sm:p-10 lg:p-12">
-            <p className="flex items-center gap-3 text-[11px] font-extrabold tracking-[0.18em] text-[#195732]"><role.icon className="size-11 rounded-2xl bg-[#d8f7b8] p-2.5"/>{role.tag}</p>
-            <h3 className="mt-5 text-3xl font-extrabold leading-tight tracking-tight text-[#0B2317] sm:text-4xl xl:text-5xl">
-              {active === 0 ? <>Every bill, from the first dish <em className="font-serif font-normal text-[#277146]">to settlement.</em></> : role.title}</h3>
-            <p className="mt-5 text-sm leading-7 text-slate-600">{role.description}</p>
-            <ul className="mt-7 space-y-4">
-              {role.tasks.map((task) => <li key={task} className="flex items-start gap-3 text-sm font-semibold text-[#244B32]"><Check className="h-5 w-5 shrink-0 rounded-full bg-[#EAF5DF] p-0.5 text-[#247634]" />{task}</li>)}
+        <div id="team-workspace-panel" role="tabpanel" aria-labelledby={`team-tab-${active}`} tabIndex={0} className="mt-5 grid overflow-hidden rounded-[2rem] bg-[#fffdf4] shadow-elevated lg:grid-cols-2">
+          <div key={`copy-${active}`} className="self-center p-6 motion-safe:animate-panel-glide sm:p-8 lg:p-10">
+            <p className="flex items-center gap-3 text-[11px] font-extrabold tracking-[0.18em] text-[#247634]"><role.icon className="size-10 rounded-2xl bg-[#E4F5CC] p-2 text-[#247634]"/>{role.tag}</p>
+            <h3 className="mt-4 text-2xl font-extrabold leading-tight tracking-tight text-[#0B2317] sm:text-3xl xl:text-4xl">
+              {active === 0 ? <>Every bill, from the first dish <em className="font-serif font-normal text-[#2E9240]">to settlement.</em></> : role.title}</h3>
+            <p className="mt-3.5 text-sm leading-7 text-slate-600">{role.description}</p>
+            <ul className="mt-5 space-y-3">
+              {role.tasks.map((task) => <li key={task} className="flex items-start gap-3 text-sm font-semibold text-[#1D5E2B]"><Check className="h-5 w-5 shrink-0 rounded-full bg-[#E4F5CC] p-0.5 text-[#247634]" />{task}</li>)}
             </ul>
-            <Link href="/features" className="mt-8 inline-flex items-center gap-3 rounded-full bg-[#103821] px-5 py-3 text-sm font-bold text-white hover:bg-[#22663e]">Explore software features <ArrowUpRight className="h-4 w-4" /></Link>
+            <Link href="/features" className="mt-6 inline-flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#39A94B] to-[#247634] px-5 py-2.5 text-sm font-bold text-white shadow-brand transition hover:from-[#2E9240] hover:to-[#1D5E2B]">Explore software features <ArrowUpRight className="h-4 w-4" /></Link>
           </div>
-          <div className="workflow-board flex flex-col justify-center p-4 sm:p-10">
-            <h4 className="mb-5 flex items-center gap-3 text-lg font-extrabold text-[#103821]">
+          <div className="workflow-board flex flex-col justify-center p-4 sm:p-8">
+            <h4 className="mb-4 flex items-center gap-3 text-base font-extrabold text-[#103821]">
               {role.screen}<span className="h-px flex-1 bg-green-900/20"/>
             </h4>
-            <ol key={active} className="grid grid-cols-2 gap-3 sm:gap-4">
+            <ol key={active} className="grid grid-cols-2 gap-3 sm:gap-3.5">
               {role.steps.map((step, index) => {
                 const Icon = role.icons[index];
                 return (
-                  <li key={step} style={{ animationDelay: index*75+"ms" }}
-                    className="workflow-tile group relative flex min-h-36 flex-col justify-between gap-6 overflow-hidden rounded-3xl p-4 sm:min-h-44 sm:p-6">
+                  <li key={step} style={{ animationDelay: index*70+"ms" }}
+                    className="workflow-tile group relative flex min-h-32 flex-col justify-between gap-4 overflow-hidden rounded-3xl p-4 sm:min-h-36 sm:p-5">
                     <div className="flex items-center justify-between">
-                      <Icon className="transition-transform motion-safe:group-hover:-rotate-12" size={28} strokeWidth={1.6}/>
+                      <Icon className="transition-transform motion-safe:group-hover:-rotate-12" size={26} strokeWidth={1.6}/>
                       <span className="font-mono text-xs">0{index+1}</span>
                     </div>
-                    <span className="relative max-w-36 text-sm font-extrabold leading-tight sm:text-lg">{step}</span>
+                    <span className="relative max-w-36 text-sm font-extrabold leading-tight sm:text-base">{step}</span>
                   </li>
                 );
               })}
             </ol>
-            <p className="mt-5 text-sm leading-6 text-[#345942]">{role.note}</p>
+            <p className="mt-4 text-sm leading-6 text-[#345942]">{role.note}</p>
           </div>
         </div>
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
-          {[{ icon: ShieldCheck, title: "Access that fits the role", text: "Assign staff permissions so each team member can use the screens they need." }, { icon: WifiOff, title: "Keep service moving on restaurant Wi-Fi", text: "A configured Windows local counter supports connected restaurant devices during an internet outage, with sales reconciled when online." }].map(({ icon: Icon, title, text }) => (
-            <div key={title} className="flex items-start gap-4 rounded-3xl border border-white/15 bg-white/5 p-5 transition-colors hover:bg-white/10 sm:p-7"><Icon className="size-11 shrink-0 rounded-2xl bg-[#bbef99]/10 p-2.5 text-[#bbef99]" /><div><h3 className="text-base font-extrabold text-white">{title}</h3><p className="mt-2 text-sm leading-6 text-green-50/75">{text}</p></div></div>
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          {[{ icon: ShieldCheck, title: "Access that fits the role", text: "Assign staff permissions so each team member can use the screens they need." }, { icon: WifiOff, title: "Keep service moving on restaurant Wi-Fi", text: "A configured Windows local counter supports connected restaurant devices during an internet outage, with sales reconciled when online." }].map(({ icon: Icon, title, text }, idx) => (
+            <ScrollReveal key={title} direction={idx === 0 ? "right" : "left"} distance={24} delay={idx * 90}>
+              <div className="flex h-full items-start gap-4 rounded-2xl border border-white/15 bg-white/5 p-4 transition-colors hover:bg-white/10 sm:p-5"><Icon className="size-10 shrink-0 rounded-2xl bg-[#39A94B]/20 p-2 text-[#9BD966]" /><div><h3 className="text-base font-extrabold text-white">{title}</h3><p className="mt-1 text-sm leading-6 text-green-50/75">{text}</p></div></div>
+            </ScrollReveal>
           ))}
         </div>
       </div>
@@ -137,34 +158,41 @@ export function TeamWorkspace() {
 
 export function SoftwarePlansCTA() {
   return (
-    <section className="bg-[#F8FCF5] px-5 py-20 sm:px-8 sm:py-24">
-      <ScrollReveal className="mx-auto max-w-7xl">
-        <div className="relative overflow-hidden rounded-[32px] border border-emerald-300/20 bg-gradient-to-br from-[#092416] via-[#103A24] to-[#17482C] p-7 text-white shadow-elevated sm:p-12 lg:p-16">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-32 h-[450px] w-[450px] rounded-full border-[60px] border-[#8CF29E]/[0.05]" />
-          <div className="relative grid items-center gap-12 lg:grid-cols-[1.2fr_1fr]">
-            <div>
-              <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#8CF29E]">Your next shift starts here</p>
-              <h2 className="mt-4 max-w-xl text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl lg:text-5xl">Choose software that fits your restaurant.</h2>
-              <p className="mt-6 max-w-lg text-sm leading-8 text-emerald-100/75">From a café counter to a full-service dining room, start with the tools your team needs. Compare plans, review the included modules and choose monthly or annual billing.</p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link href="/pricing" className="group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#8CF29E] to-[#50CB67] px-6 py-3.5 text-sm font-extrabold text-[#082514] shadow-brand transition hover:brightness-110">View software plans <ArrowUpRight className="h-4 w-4 transition-transform motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5" /></Link>
-                <Link href="/contact" className="inline-flex items-center rounded-full border border-emerald-200/30 bg-white/5 px-6 py-3.5 text-sm font-bold transition hover:bg-white/10">Talk to Rakvih</Link>
+    <section className="bg-[#F8FCF5] px-5 py-8 sm:px-8 sm:py-10">
+      {/* 3D Scroll-Driven Perspective Tilt-into-Focus unique to Plans CTA */}
+      <ScrollTiltShowcase className="mx-auto max-w-7xl">
+        <div className="relative overflow-hidden rounded-[28px] border border-emerald-300/20 bg-gradient-to-br from-[#092416] via-[#103A24] to-[#17482C] p-6 text-white shadow-elevated sm:p-9 lg:p-10">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-32 h-[380px] w-[380px] rounded-full border-[50px] border-[#63C24B]/[0.07] animate-orbit" />
+          <div className="relative grid items-center gap-8 lg:grid-cols-[1.2fr_1fr]">
+            <ScrollReveal direction="right" distance={30}>
+              <div>
+                <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#9BD966]">Your next shift starts here</p>
+                <h2 className="mt-3 max-w-xl text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl lg:text-4xl">Choose software that fits your restaurant.</h2>
+                <p className="mt-4 max-w-lg text-sm leading-7 text-emerald-100/75">From a café counter to a full-service dining room, start with the tools your team needs. Compare plans, review the included modules and choose monthly or annual billing.</p>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <Link href="/pricing" className="demo-link btn-shimmer group inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-extrabold">View software plans <ArrowUpRight className="h-4 w-4 transition-transform motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5" /></Link>
+                  <Link href="/contact" className="inline-flex items-center rounded-full border border-emerald-200/30 bg-white/5 px-6 py-3 text-sm font-bold transition hover:bg-white/10">Talk to Rakvih</Link>
+                </div>
               </div>
-            </div>
-            <div className="rounded-3xl border border-emerald-200/20 bg-[#061D12]/50 p-6 backdrop-blur sm:p-8">
+            </ScrollReveal>
+            <div className="rounded-3xl border border-emerald-200/20 bg-[#061D12]/50 p-5 backdrop-blur sm:p-6">
               <p className="text-xs font-bold uppercase tracking-widest text-emerald-100/60">A considered start</p>
-              <ol className="mt-6 space-y-7">
+              <ol className="mt-4 space-y-4">
                 {[
                   ["Find your fit", "Compare Core POS, Growth Suite and Enterprise for your restaurant format."],
                   ["Choose your tools", "Review billing, kitchen, stock and team access included in your plan."],
                   ["Prepare your workspace", "Set up your menu, tables and staff before the first shift."],
-                ].map(([title, text], index) => <li key={title} className="flex gap-4"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#8CF29E]/25 bg-[#8CF29E]/10 text-xs font-extrabold text-[#8CF29E]">0{index + 1}</span><div><h3 className="text-base font-bold">{title}</h3><p className="mt-2 text-xs leading-6 text-emerald-100/65">{text}</p></div></li>)}
+                ].map(([title, text], index) => (
+                  <ScrollReveal key={title} direction="left" distance={22} delay={index * 90}>
+                    <li className="flex gap-3.5"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#63C24B]/35 bg-[#39A94B]/20 text-xs font-extrabold text-[#9BD966]">0{index + 1}</span><div><h3 className="text-sm font-bold">{title}</h3><p className="mt-1 text-xs leading-5 text-emerald-100/65">{text}</p></div></li>
+                  </ScrollReveal>
+                ))}
               </ol>
-              <p className="mt-7 border-t border-emerald-200/15 pt-5 text-xs leading-6 text-[#F8C146]">Need help choosing? Send us your restaurant requirements.</p>
+              <p className="mt-5 border-t border-emerald-200/15 pt-4 text-xs leading-5 text-[#F8C146]">Need help choosing? Send us your restaurant requirements.</p>
             </div>
           </div>
         </div>
-      </ScrollReveal>
+      </ScrollTiltShowcase>
     </section>
   );
 }

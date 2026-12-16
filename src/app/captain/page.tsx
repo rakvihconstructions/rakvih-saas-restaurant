@@ -217,12 +217,17 @@ function CaptainWorkspace({
   return (
     <div className="min-h-screen bg-[#F7FCF4] text-[#16212E] flex flex-col">
       <AppTopbar
-        title="Captain Waiter App"
+        title={
+          currentBrandOutlet
+            ? `${currentBrandOutlet.brandName} · Captain`
+            : "Captain Waiter App"
+        }
         subtitle={
           currentBrandOutlet
-            ? `${currentBrandOutlet.brandName} — ${currentBrandOutlet.outletName}`
-            : "Spice Route — Koramangala"
+            ? `${currentBrandOutlet.outletName} · Waiter Terminal`
+            : "Tableside Service"
         }
+        logoUrl={currentBrandOutlet?.websiteConfig?.logoUrl}
         badge={readyTablesCount > 0 ? `${readyTablesCount} FOOD READY` : "TABLESIDE"}
         rightSlot={<StaffShiftBadge staff={activeStaff} onLock={lockTerminal} />}
       />

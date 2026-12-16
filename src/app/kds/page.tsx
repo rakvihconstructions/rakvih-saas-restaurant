@@ -142,6 +142,7 @@ function KdsWorkspace({
       <AppTopbar
         title={`${pairedOutlet.brandName} KDS`}
         subtitle={`${pairedOutlet.outletName} · Live KOT Expo`}
+        logoUrl={pairedOutlet.websiteConfig?.logoUrl}
         badge={`${allActiveKots.length} LIVE`}
         rightSlot={
           <div className="flex items-center gap-2">

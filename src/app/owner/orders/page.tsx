@@ -35,14 +35,14 @@ export default function OwnerOrdersPage() {
     cancelOrder,
   } = usePos();
 
-  const [scope, setScope] = useState<"current" | "all">("current");
+
   const [channel, setChannel] = useState<"All" | OrderChannel>("All");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "completed" | "cancelled">("all");
   const [search, setSearch] = useState("");
 
   const filtered = useMemo(() => {
     return orders.filter((o) => {
-      if (scope === "current" && currentBrandOutlet) {
+      if (currentBrandOutlet) {
         const matchesOutlet =
           o.outletId === currentBrandOutlet.id ||
           o.outletSlug === currentBrandOutlet.slug ||
@@ -70,7 +70,7 @@ export default function OwnerOrdersPage() {
       }
       return true;
     });
-  }, [orders, scope, currentBrandOutlet, channel, statusFilter, search]);
+  }, [orders, currentBrandOutlet, channel, statusFilter, search]);
 
   const storefrontCount = orders.filter((o) => o.channel === "Storefront").length;
   const activeCount = orders.filter(
@@ -109,30 +109,7 @@ export default function OwnerOrdersPage() {
       {/* Quick Summary Pills + Brand Scope */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setScope("all")}
-            className={`px-4 py-2 rounded-full text-xs font-extrabold border transition ${
-              scope === "all"
-                ? "bg-[#16212E] text-white border-[#16212E]"
-                : "bg-white border-[#DCEAD5] text-[#2C4736] hover:bg-[#ECF9E6]"
-            }`}
-          >
-            All Outlets ({orders.length})
-          </button>
-          {currentBrandOutlet && (
-            <button
-              type="button"
-              onClick={() => setScope("current")}
-              className={`px-4 py-2 rounded-full text-xs font-extrabold border transition ${
-                scope === "current"
-                  ? "bg-[#2E9240] text-white border-[#2E9240] shadow-brand"
-                  : "bg-white border-[#DCEAD5] text-[#2C4736] hover:bg-[#ECF9E6]"
-              }`}
-            >
-              {currentBrandOutlet.brandName} Only
-            </button>
-          )}
+          <span className="text-sm font-bold">{currentBrandOutlet?.outletName} · {orders.length} orders</span>
           <span className="px-3 py-1.5 rounded-full bg-[#ECF9E6] text-[#1E873C] text-xs font-extrabold">
             {activeCount} Active · {storefrontCount} Storefront Web
           </span>

@@ -19,13 +19,15 @@ export default function OwnerReportsPage() {
     );
   });
 
+  const net = (o: (typeof orders)[number]) =>
+    o.paymentStatus === "paid" && o.status !== "cancelled" ? o.total - (o.refunded || 0) : 0;
   const exportCsv = () => {
     const headers = [
-      "OrderNo,Date,Channel,Type,Subtotal,Discount,CGST,SGST,Packaging,Total,Payment,PaymentStatus,Status",
+      "OrderNo,Date,Channel,Type,Subtotal,Discount,CGST,SGST,Packaging,Total,Payment,PaymentStatus,Status,Refunded,NetReceived",
     ];
     const rows = orders.map(
       (o) =>
-        `${o.orderNumber},${new Date(o.createdAt).toISOString()},${o.channel},${o.type},${o.subtotal},${o.discountAmount},${o.cgst},${o.sgst},${o.packagingCharge},${o.total},${o.paymentMode},${o.paymentStatus},${o.status}`,
+        `${o.orderNumber},${new Date(o.createdAt).toISOString()},${o.channel},${o.type},${o.subtotal},${o.discountAmount},${o.cgst},${o.sgst},${o.packagingCharge},${o.total},${o.paymentMode},${o.paymentStatus},${o.status},${(o.refunded || 0).toFixed(2)},${net(o).toFixed(2)}`,
     );
     const blob = new Blob([[...headers, ...rows].join("\n")], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -51,6 +53,11 @@ export default function OwnerReportsPage() {
         }
       />
 
+      <p className="text-sm font-semibold">
+        Net received ₹{orders.reduce((sum, o) => sum + net(o), 0).toFixed(2)} · Refunds ₹
+        {orders.reduce((sum, o) => sum + (o.refunded || 0), 0).toFixed(2)}. Refunds are grouped by original
+        bill date.
+      </p>
       <div className="flex flex-wrap gap-3 bg-white border rounded-2xl p-4">
         <label>
           From{" "}
@@ -93,7 +100,9 @@ export default function OwnerReportsPage() {
                 <th className="py-3 px-4">Type</th>
                 <th className="py-3 px-4">Subtotal</th>
                 <th className="py-3 px-4">GST</th>
-                <th className="py-3 px-4">Total</th>
+                <th className="py-3 px-4">Gross</th>
+                <th className="py-3 px-4">Refunded</th>
+                <th className="py-3 px-4">Net received</th>
                 <th className="py-3 px-4">Payment</th>
                 <th className="py-3 px-4">Status</th>
               </tr>
@@ -109,6 +118,8 @@ export default function OwnerReportsPage() {
                   <td className="py-3 px-4">₹{o.subtotal}</td>
                   <td className="py-3 px-4 text-gray-500">₹{(o.cgst + o.sgst).toFixed(2)}</td>
                   <td className="py-3 px-4 font-extrabold">₹{o.total}</td>
+                  <td className="px-4">₹{(o.refunded || 0).toFixed(2)}</td>
+                  <td className="px-4">₹{net(o).toFixed(2)}</td>
                   <td className="py-3 px-4 text-xs font-bold">
                     {o.paymentMode} · {o.paymentStatus}
                   </td>

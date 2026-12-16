@@ -53,11 +53,27 @@ export function BrandLogo({
             className={`${customImgHeight} w-auto object-contain shrink-0`}
           />
         ) : (
-          <img
-            src="/images/rakvih-mark.svg"
-            alt={title}
-            className={`${markSize} object-contain shrink-0`}
-          />
+          <span
+            aria-hidden="true"
+            className={`${
+              size === "sm"
+                ? "size-8 text-xs"
+                : size === "lg"
+                  ? "size-11 text-base"
+                  : "size-9 text-sm"
+            } shrink-0 rounded-xl font-extrabold flex items-center justify-center shadow-sm ${
+              isDark
+                ? "bg-emerald-500/25 text-emerald-100 border border-emerald-400/30"
+                : "bg-gradient-to-br from-[#2E9240] to-[#1A6329] text-white"
+            }`}
+          >
+            {title
+              .split(/\s+/)
+              .filter(Boolean)
+              .slice(0, 2)
+              .map((w) => w[0]?.toUpperCase())
+              .join("") || "R"}
+          </span>
         )}
 
         <span

@@ -95,6 +95,7 @@ export type OrderStatus =
   | "cancelled";
 
 export interface Order {
+  refunded?: number;
   id: string;
   orderNumber: string;
   tokenNumber: number;
@@ -350,9 +351,10 @@ export interface PlatformAnnouncement {
   createdAt: string;
 }
 
-export type UserRole = "super_admin" | "owner" | "staff";
+export type UserRole = "sub_admin" | "super_admin" | "owner" | "staff";
 
 export interface UserProfile {
+  adminPermissions?: string[];
   id: string;
   email: string;
   fullName: string;

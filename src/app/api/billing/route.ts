@@ -1,3 +1,4 @@
+import {canManage} from "@/lib/adminAccess";
 import { verifiedUser } from "@/lib/supabase/server";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import { subscriptionAmount } from "@/lib/payments";
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
     .eq("id", user.id)
     .eq("active", true)
     .single();
-  if (!p || p.role === "staff") return fail("Owner access required");
+  if (!p || (p.role !== "owner" && !canManage(p,"invoices"))) return fail("Owner access required");
   const body = await req.json();
   const { data: b } = await db
     .from("brand_outlets")
@@ -26,7 +27,7 @@ export async function POST(req: Request) {
   if (!b || b.status === "suspended") return fail("Contact billing to restore this outlet");
   const cycle = body.cycle === "monthly" ? "monthly" : body.cycle === "annual" ? "annual" : b.billing_cycle;
   const amount = subscriptionAmount(b.plan, b.annual_fee, cycle);
-  if (p.role === "super_admin" && body.manual) {
+  if (canManage(p,"invoices") && body.manual) {
     if (body.expectedAmount !== undefined && (body.expectedAmount !== amount || cycle !== b.billing_cycle))
       return fail("The subscription amount or cycle changed. Refresh and review it again.", 409);
     if (!body.reference?.trim() || body.reference.trim().length < 5)

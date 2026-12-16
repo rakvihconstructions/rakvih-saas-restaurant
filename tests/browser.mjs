@@ -25,16 +25,17 @@ try {
       await platformLogo.evaluate((image) => image.decode());
       assert.equal(await platformLogo.evaluate((image) => image.naturalWidth), 2172);
       if (path === "/outlets") {
-        const photos = page.locator('main img[src^="/images/outlets/"]');
-        assert.equal(await photos.count(), 5);
-        const sources = [];
-        for (const photo of await photos.all()) {
-          await photo.scrollIntoViewIfNeeded();
-          await photo.evaluate((image) => image.decode());
-          assert.equal(await photo.evaluate((image) => image.naturalWidth), 1100);
-          sources.push(await photo.getAttribute("src"));
+        const options=page.locator("main button[aria-pressed]");
+        assert.equal(await options.count(),5);
+        const sources=new Set();
+        for(const option of await options.all()){
+          await option.click();
+          const photo=page.locator("figure img").first();
+          await photo.evaluate(image=>image.decode());
+          assert.equal(await photo.evaluate(image=>image.naturalWidth),1100);
+          sources.add(await photo.getAttribute("src"));
         }
-        assert.equal(new Set(sources).size, 5);
+        assert.equal(sources.size,5);
         await page.locator("main").screenshot({ path: join(shots, "outlet-photos-" + width + ".png") });
         await page.goto(base + "/outlets");
         await page.screenshot({ path: join(shots, "outlet-logo-" + width + ".png") });
@@ -89,15 +90,15 @@ try {
   await story.screenshot({ path: join(shots, "platform-walkthrough.png") });
   for (const width of [390, 1360]) {
     await page.setViewportSize({ width, height: 900 });
-    const team = page.locator("section").filter({ has: page.getByRole("heading", { name: "A workspace for your team.", exact: true }) });
+    const team = page.locator("section").filter({ has: page.getByRole("tablist",{name:"Restaurant team workspaces"}) });
     for (const role of ["Cashier POS", "Waiter app", "Kitchen display", "Owner dashboard"]) {
-      const tab = team.getByRole("tab", { name: role, exact: true });
+      const tab = team.getByRole("tab", { name: role });
       await tab.click();
       assert.equal(await tab.getAttribute("aria-selected"), "true");
       assert.equal(await team.getByRole("tabpanel").getAttribute("aria-labelledby"), await tab.getAttribute("id"));
     }
-    await team.getByRole("tab", { name: "Owner dashboard", exact: true }).press("ArrowRight");
-    assert.equal(await team.getByRole("tab", { name: "Cashier POS", exact: true }).getAttribute("aria-selected"), "true");
+    await team.getByRole("tab", { name: "Owner dashboard" }).press("ArrowRight");
+    assert.equal(await team.getByRole("tab", { name: "Cashier POS" }).getAttribute("aria-selected"), "true");
     await team.screenshot({ path: join(shots, "team-workspace-" + width + ".png") });
     const plans = page.locator("section").filter({ has: page.getByRole("heading", { name: "Choose software that fits your restaurant.", exact: true }) });
     assert.equal(await plans.getByRole("link", { name: "View software plans" }).getAttribute("href"), "/pricing");
@@ -105,7 +106,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
     await page.getByRole("link", { name: "Explore POS billing", exact: true }).hover();
     assert.equal(await page.getByRole("link", { name: "Explore POS billing", exact: true }).getAttribute("href"), "/features");
-    await page.locator("section").filter({ has: page.getByRole("heading", { name: "One place to manage your counter, kitchen and restaurant.", exact: true }) }).screenshot({ path: join(shots, "feature-cards-" + width + ".png") });
+    await page.locator("section").filter({ has: page.getByRole("heading", { name: /One workspace.*Every part of service/i }) }).screenshot({ path: join(shots, "feature-cards-" + width + ".png") });
   }
   const motionPage = await browser.newPage({ reducedMotion: "no-preference", viewport: { width: 1360, height: 900 } });
   await motionPage.goto(base);
@@ -114,23 +115,20 @@ try {
   const resting = await firstCard.evaluate((element) => getComputedStyle(element).transform);
   const box = await firstCard.boundingBox();
   await motionPage.mouse.move(box.x + 25, box.y + 25);
-  await motionPage.waitForFunction((initial) => getComputedStyle(document.querySelector("article")).transform !== initial, resting);
+  await motionPage.waitForFunction((initial) => getComputedStyle(document.querySelector(".feature-grid article")).transform !== initial, resting);
   await motionPage.close();
   await page.goto(base + "/contact");
   let registrationRequests = 0;
   page.on("request", (req) => {
     if (req.url().includes("/api/auth/register")) registrationRequests++;
   });
-  await page.getByRole("textbox", { name: "Your name", exact: true }).fill("Test visitor");
-  await page.getByRole("textbox", { name: "Email address", exact: true }).fill("test@example.test");
-  await page
-    .getByRole("textbox", { name: "Your message", exact: true })
-    .fill("Question about restaurant POS.");
-  await page.getByRole("button", { name: "Submit enquiry" }).click();
-  await page
-    .getByRole("status")
-    .getByText(/contact form is a preview/)
-    .waitFor();
+  await page.fill('input[name=name]',"Test visitor");
+  await page.fill('input[name=email]',"test@example.test");
+  await page.fill('input[name=phone]',"9876543210");
+  await page.fill('textarea[name=message]',"Question about restaurant POS.");
+  await page.getByRole("button",{name:/Submit Enquiry/i}).click();
+  await page.getByText("Enquiry submitted successfully!").waitFor();
+  assert.equal(app.calls.enquiry.email,"test@example.test");
   assert.equal(registrationRequests, 0);
   assert.equal(
     (
@@ -238,7 +236,7 @@ try {
     .waitFor();
   await page.getByRole("button", { name: "takeaway", exact: true }).click();
   await page.getByRole("button", { name: "Live", exact: true }).click();
-  await page.getByAltText("Soup", { exact: true }).first().click();
+  await page.getByRole("button", { name: "Add Soup", exact: true }).first().click();
   await page.getByRole("button", { name: "Cash", exact: true }).click();
   await page.getByRole("button", { name: "Settle & Print" }).click();
   await page.locator("#pos-receipt").waitFor();
@@ -263,7 +261,7 @@ try {
   assert.equal(app.calls.submit.ticket.request_id, queued.id);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS software marketing, contact preview, removed public ordering/integrations, brochure themes, customer directory, POS and offline retry",
+    "PASS software marketing, contact submission, removed public ordering/integrations, brochure themes, customer directory, POS and offline retry",
   );
 } finally {
   app.stop();

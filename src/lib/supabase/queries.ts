@@ -63,14 +63,50 @@ export function mapBrandOutlet(r: any): BrandOutlet {
 }
 
 // Keep large menus complete when PostgREST limits a single response.
-async function menuRows<T>(table: "menu_items" | "menu_categories", query: string) {
+export async function readPages<T>(table: string, query: string) {
   const rows: T[] = [];
   for (;;) {
     const page = await supabaseRest<T[]>(table, { query: query + "&limit=500&offset=" + rows.length });
-    if (!page) return null;
+    if (!page) throw Error("Database unavailable");
     rows.push(...page);
     if (page.length < 500) return rows;
   }
+}
+
+type BillRow = {id:string;sync_revision:string};
+type BillCache = Map<string,BillRow>;
+async function readBills(cache:BillCache, outlet:string, owner:boolean, section:string) {
+  const history=["orders","customers","reports","operations"].includes(section);
+  const filter=!owner || history ? "" : section==="dashboard"
+    ? "&or=(created_at_ms.gte."+ (Date.now()-31*86400000)+",status.not.in.(completed,cancelled))"
+    : "&status=not.in.(completed,cancelled)";
+  const query="order=created_at_ms.desc,id.desc"+outlet+filter;
+  const fields="select=*,order_items(*)"+(owner && ["dashboard","reports"].includes(section)?",order_refunds(amount)":"");
+  // The map belongs to one authenticated workspace. Drop removed or inaccessible rows.
+  const listing=cache.size ? await readPages<BillRow>("orders","select=id,sync_revision&"+query) : null;
+  const changed=listing?.filter(row=>cache.get(row.id)?.sync_revision!==row.sync_revision);
+  if(!listing || !changed || changed.length>100){
+    const rows=await readPages<BillRow>("orders",fields+"&"+query);
+    cache.clear();
+    for(const row of rows) if(row.sync_revision)cache.set(row.id,row);
+    return rows;
+  }
+  const next:BillCache=new Map();
+  for(const row of listing){
+    const prev=cache.get(row.id);
+    if(prev && prev.sync_revision===row.sync_revision)next.set(row.id,prev);
+  }
+  for(let i=0;i<changed.length;i+=25){
+    const ids=changed.slice(i,i+25).map(r=>encodeURIComponent(JSON.stringify(r.id))).join(",");
+    const rows=await readPages<BillRow>("orders",fields+"&"+query+"&id=in.("+ids+")");
+    for(const row of rows)next.set(row.id,row);
+  }
+  cache.clear();
+  for(const row of listing){
+    const updated=next.get(row.id);
+    if(updated)cache.set(row.id,updated);
+  }
+  return Array.from(cache.values());
 }
 
 interface MenuGroupRow {
@@ -150,6 +186,7 @@ export function mapOrder(r: any): Order {
   return {
     id: r.id,
     orderNumber: r.order_number,
+    refunded: (r.order_refunds || []).reduce((sum:number,row:{amount:number})=>sum+Number(row.amount),0),
     tokenNumber: Number(r.token_number),
     type: r.order_type,
     channel: r.channel,
@@ -372,7 +409,12 @@ export const supabaseQueries = {
   isEnabled: isSupabaseConfigured,
 
   // --- FULL HYDRATION ON BOOT (Scoped to outletId for non-super-admins) ---
-  async fetchAllState(scopedOutletId?: string) {
+  async fetchAllState(scopedOutletId: string | undefined, path: string, bills: BillCache) {
+    const platform=path.startsWith("/super-admin");
+    const owner=path==="/owner" || path.startsWith("/owner/");
+    const section=path.split("/")[2] || "dashboard";
+    const forOwner=(...pages:string[])=>!platform && (!owner || pages.includes(section));
+    const forAdmin=(...pages:string[])=>platform && pages.includes(section);
     const outletFilter = scopedOutletId
       ? `&outlet_id=eq.${encodeURIComponent(scopedOutletId)}`
       : "";
@@ -401,34 +443,25 @@ export const supabaseQueries = {
       platformSettingsRaw,
       platformAnnouncementsRaw,
     ] = await Promise.all([
-      supabaseRest<unknown[]>("brand_outlets", { query: `order=created_at.asc${brandFilter}` }).catch(() => null),
-      menuRows<unknown>("menu_items", `order=created_at.desc,id.asc${outletFilter}`).catch(() => null),
-      menuRows<MenuGroupRow>("menu_categories", "order=sort_order.asc,name.asc,id.asc").catch(() => null),
-      supabaseRest<unknown[]>("dining_tables", { query: `order=table_number.asc${outletFilter}` }).catch(() => null),
-      (async()=>{
-        const rows:unknown[]=[];
-        for(let offset=0;;){
-          const page=await supabaseRest<unknown[]>("orders",{query:`select=*,order_items(*)&order=created_at_ms.desc,id.desc&limit=500&offset=${offset}${outletFilter}`});
-          if(!page?.length)break;
-          rows.push(...page);offset+=page.length;
-          if(page.length<500)break;
-        }
-        return rows;
-      })(),
-      supabaseRest<unknown[]>("inventory_items", { query: `order=name.asc${outletFilter}` }).catch(() => null),
-      supabaseRest<unknown[]>("wastage_logs", { query: `order=created_at.desc${outletFilter}` }).catch(() => null),
-      supabaseRest<unknown[]>("staff_members", { query: `order=created_at.asc${outletFilter}` }).catch(() => null),
-      supabaseRest<unknown[]>("customers", { query: `order=total_spent.desc${outletFilter}` }).catch(() => null),
-      supabaseRest<unknown[]>("coupons", { query: `order=created_at.asc${outletFilter}` }).catch(() => null),
-      supabaseRest<unknown[]>("demo_leads", { query: "order=created_at.desc" }).catch(() => null),
-      supabaseRest<unknown[]>("support_tickets", { query: `order=created_at.desc${outletFilter}` }).catch(() => null),
-      supabaseRest<unknown[]>("audit_logs", { query: "order=created_at.desc&limit=50" }).catch(() => null),
-      supabaseRest<unknown[]>("owner_alerts", { query: `order=created_at.desc&limit=30${outletFilter}` }).catch(() => null),
+      readPages<unknown>("brand_outlets", `order=created_at.asc,id.asc${brandFilter}`),
+      forOwner("menu","dashboard","operations","settings") ? readPages<unknown>("menu_items", `order=created_at.desc,id.asc${outletFilter}`) : [],
+      forOwner("menu","dashboard","operations","settings") ? readPages<MenuGroupRow>("menu_categories", "order=sort_order.asc,name.asc,id.asc") : [],
+      forOwner("tables","operations") ? readPages<unknown>("dining_tables", `order=table_number.asc,id.asc${outletFilter}`) : [],
+      platform ? [] : readBills(bills,outletFilter,owner,section),
+      !platform ? readPages<unknown>("inventory_items", `order=name.asc,id.asc${outletFilter}`) : [],
+      forOwner("inventory") ? readPages<unknown>("wastage_logs", `order=created_at.desc,id.asc${outletFilter}`) : [],
+      forOwner("staff") ? readPages<unknown>("staff_members", `order=created_at.asc,id.asc${outletFilter}`) : [],
+      forOwner("dashboard","customers") ? readPages<unknown>("customers", `order=total_spent.desc,id.asc${outletFilter}`) : [],
+      forOwner("coupons") ? readPages<unknown>("coupons", `order=created_at.asc,id.asc${outletFilter}`) : [],
+      platform ? readPages<unknown>("demo_leads", "order=created_at.desc,id.asc") : [],
+      platform || forOwner("support","plan","settings") ? readPages<unknown>("support_tickets", `order=created_at.desc,id.asc${outletFilter}`) : [],
+      forAdmin("audit-logs") ? readPages<unknown>("audit_logs", "order=created_at.desc,id.asc") : [],
+      !platform ? supabaseRest<unknown[]>("owner_alerts", { query: `order=created_at.desc&limit=30${outletFilter}` }) : [],
 
-      supabaseRest<unknown[]>("table_reservations", { query: `order=created_at.desc${outletFilter}` }).catch(() => null),
-      supabaseRest<unknown[]>("platform_admins", { query: "order=created_at.asc" }).catch(() => null),
-      supabaseRest<unknown[]>("platform_settings", { query: "id=eq.global" }).catch(() => null),
-      supabaseRest<unknown[]>("platform_announcements", { query: "order=created_at.desc" }).catch(() => null),
+      !platform ? readPages<unknown>("table_reservations", `order=created_at.desc,id.asc${outletFilter}`) : [],
+      forAdmin("settings") ? readPages<unknown>("platform_admins", "order=created_at.asc,id.asc") : [],
+      platform ? supabaseRest<unknown[]>("platform_settings", { query: "id=eq.global" }) : [],
+      forAdmin("announcements") || forOwner("dashboard") ? readPages<unknown>("platform_announcements", "order=created_at.desc,id.asc") : [],
     ]);
 
     return {
@@ -669,9 +702,8 @@ export const supabaseQueries = {
 
   // --- COUPONS ---
   async insertCoupon(coupon: Coupon, outletId = "bo-1") {
-    return supabaseRest("coupons", {
+    return supabaseRest<unknown[]>("coupons", {
       method: "POST",
-      preferMerge: true,
       body: {
         id: coupon.id,
         outlet_id: outletId,
@@ -687,7 +719,7 @@ export const supabaseQueries = {
   },
 
   async toggleCoupon(couponId: string, active: boolean) {
-    return supabaseRest("coupons", {
+    return supabaseRest<unknown[]>("coupons", {
       method: "PATCH",
       query: `id=eq.${encodeURIComponent(couponId)}`,
       body: { active },

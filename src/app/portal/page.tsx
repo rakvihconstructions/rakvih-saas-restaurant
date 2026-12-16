@@ -213,12 +213,36 @@ export default function ClientPortalHubPage() {
       <header className="hub-banner relative isolate overflow-hidden px-4 pb-20 pt-6 text-white sm:px-8 sm:pt-9">
         <div className="mx-auto max-w-6xl">
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="break-words text-lg font-bold">{outlet?.brandName || "Restaurant"}</p>
-              {outlet && <p className="mt-1 flex items-start gap-1 break-words text-sm text-green-100/80">
-                <MapPin size={15} className="mt-0.5 shrink-0"/>
-                <span className="min-w-0">{[outlet.outletName,outlet.city].filter(Boolean).join(" · ")}</span>
-              </p>}
+            <div className="flex items-center gap-3.5 min-w-0">
+              {outlet?.websiteConfig?.logoUrl ? (
+                <img
+                  src={outlet.websiteConfig.logoUrl}
+                  alt={outlet.brandName}
+                  className="size-12 sm:size-14 shrink-0 rounded-2xl bg-white object-contain p-1.5 shadow-md"
+                />
+              ) : (
+                <div className="size-12 sm:size-14 shrink-0 rounded-2xl bg-white/15 border border-white/25 text-white flex items-center justify-center text-base sm:text-lg font-extrabold shadow-md">
+                  {(outlet?.brandName || "R")
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w) => w[0]?.toUpperCase())
+                    .join("") || "R"}
+                </div>
+              )}
+              <div className="min-w-0">
+                <p className="break-words text-lg sm:text-xl font-extrabold tracking-tight">
+                  {outlet?.brandName || "Restaurant"}
+                </p>
+                {outlet && (
+                  <p className="mt-0.5 flex items-start gap-1 break-words text-xs sm:text-sm text-green-100/85">
+                    <MapPin size={14} className="mt-0.5 shrink-0" />
+                    <span className="min-w-0">
+                      {[outlet.outletName, outlet.city].filter(Boolean).join(" · ")}
+                    </span>
+                  </p>
+                )}
+              </div>
             </div>
             <button onClick={handleSignOut} disabled={signingOut}
               className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 text-sm font-bold transition hover:bg-white/20">

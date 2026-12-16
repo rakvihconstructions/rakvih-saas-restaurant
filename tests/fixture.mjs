@@ -2,8 +2,10 @@ import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { resolve } from "node:path";
-export async function startTestApp(base, { admin = false } = {}) {
-  const categories = [{id:"cat-starters", name:"Starters", parent_id:null, outlet_id:null, icon:"Flame"}];
+export async function startTestApp(base, { admin = false, delegate = false } = {}) {
+  const categories = [
+    { id: "cat-starters", name: "Starters", parent_id: null, outlet_id: null, icon: "Flame" },
+  ];
   const outlet = {
     id: "fixture",
     brand_name: "The Copper Spoon",
@@ -31,8 +33,9 @@ export async function startTestApp(base, { admin = false } = {}) {
   const profile = {
     ...user,
     full_name: "Test owner",
-    outlet_id: outlet.id,
-    role: admin ? "super_admin" : "owner",
+    outlet_id: admin ? null : outlet.id,
+    admin_permissions: delegate ? ["tickets"] : [],
+    role: delegate ? "sub_admin" : admin ? "super_admin" : "owner",
     active: true,
   };
   const calls = {};
@@ -62,6 +65,42 @@ export async function startTestApp(base, { admin = false } = {}) {
       for await (const part of req) s += part;
       return JSON.parse(s || "{}");
     };
+    if (path === "/rest/v1/rpc/change_outlet_access") {
+      const payload = await read();
+      if (payload.previous !== outlet.status) {
+        res.statusCode = 409;
+        return send({});
+      }
+      outlet.status = payload.next_status;
+      return send(null);
+    }
+    if (path === "/rest/v1/site_settings") {
+      if (req.method === "POST") calls.cms = await read();
+      return send(calls.cms || { id: "default" });
+    }
+    if (path === "/rest/v1/contact_enquiries" && req.method === "POST") {
+      calls.enquiry = await read();
+      return send({});
+    }
+    if (path === "/rest/v1/coupons") {
+      if (req.method === "POST") calls.coupon = await read();
+      return send(calls.coupon ? [calls.coupon] : []);
+    }
+    if (path === "/rest/v1/orders" && req.url.includes("order_refunds"))
+      return send([
+        {
+          id: "bill-refund",
+          outlet_id: "fixture",
+          created_at_ms: Date.now(),
+          status: "completed",
+          payment_status: "paid",
+          total: 100,
+          order_number: "BILL-1",
+          order_items: [],
+          order_refunds: [{ amount: 20 }],
+          sync_revision: "a",
+        },
+      ]);
     if (admin && path === "/rest/v1/billing_events")
       return send([
         {
@@ -90,10 +129,23 @@ export async function startTestApp(base, { admin = false } = {}) {
       calls.announcement = await read();
       return send([calls.announcement]);
     }
-    if (!admin && path === "/rest/v1/platform_announcements") return send([
-      {id:"maintenance",title:"Kitchen maintenance notice",body:"Restart at midnight.",active:true,audience:"Growth Suite & Enterprise"},
-      {id:"enterprise",title:"Enterprise private rollout",body:"Coming soon.",active:true,audience:"Enterprise Only"},
-    ]);
+    if (!admin && path === "/rest/v1/platform_announcements")
+      return send([
+        {
+          id: "maintenance",
+          title: "Kitchen maintenance notice",
+          body: "Restart at midnight.",
+          active: true,
+          audience: "Growth Suite & Enterprise",
+        },
+        {
+          id: "enterprise",
+          title: "Enterprise private rollout",
+          body: "Coming soon.",
+          active: true,
+          audience: "Enterprise Only",
+        },
+      ]);
     if (admin && path === "/rest/v1/platform_announcements")
       return send(calls.announcement ? [calls.announcement] : []);
     if (admin && path === "/rest/v1/platform_settings" && req.method === "POST") {
@@ -137,6 +189,10 @@ export async function startTestApp(base, { admin = false } = {}) {
             : [],
       );
     }
+    if (path === "/rest/v1/rpc/activate_paid_restaurant") {
+      calls.paid = await read();
+      return send({ ...outlet, status: "active" });
+    }
     if (path === "/rest/v1/rpc/activate_restaurant") {
       calls.activate = await read();
       return send(outlet);
@@ -152,27 +208,31 @@ export async function startTestApp(base, { admin = false } = {}) {
       return send([group]);
     }
     if (path === "/rest/v1/menu_items" && req.method === "POST") {
-      calls.menu = {stock_quantity:null,...calls.menu,...await read()};
+      calls.menu = { stock_quantity: null, ...calls.menu, ...(await read()) };
       return send([calls.menu]);
     }
-    if (path === "/rest/v1/menu_items" && req.method==="PATCH" && calls.menu) {
-      Object.assign(calls.menu,await read());
+    if (path === "/rest/v1/menu_items" && req.method === "PATCH" && calls.menu) {
+      Object.assign(calls.menu, await read());
       return send([calls.menu]);
     }
     if (path === "/rest/v1/menu_items")
       return send([
         ...(calls.menu ? [calls.menu] : []),
-        ...(calls.menu?.id === "0" ? [] : [{
-          id: "0",
-          outlet_id: "fixture",
-          price: 240,
-          name: "Soup",
-          veg_type: "veg",
-          available: true,
-          station: "Kitchen",
-          category_id: "cat-starters",
-          stock_quantity:null,
-        }]),
+        ...(calls.menu?.id === "0"
+          ? []
+          : [
+              {
+                id: "0",
+                outlet_id: "fixture",
+                price: 240,
+                name: "Soup",
+                veg_type: "veg",
+                available: true,
+                station: "Kitchen",
+                category_id: "cat-starters",
+                stock_quantity: null,
+              },
+            ]),
       ]);
     if (path === "/rest/v1/rpc/place_ticket") {
       calls.submit = await read();
@@ -207,6 +267,7 @@ export async function startTestApp(base, { admin = false } = {}) {
       cwd,
       stdio: "inherit",
       env: {
+        NEXT_MANUAL_SIG_HANDLE: "true",
         AUTO_APPROVE_TRIALS: "true",
         RAZORPAY_KEY_ID: "fixture",
         RAZORPAY_KEY_SECRET: "fixture",

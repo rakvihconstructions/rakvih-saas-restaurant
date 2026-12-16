@@ -28,7 +28,7 @@ export async function GET() {
 
     const { data: profile } = await admin
       .from("user_profiles")
-      .select("id, email, full_name, role, outlet_id, active, staff_role")
+      .select("id, email, full_name, role, outlet_id, active, staff_role, admin_permissions")
       .eq("id", authUser.id)
       .maybeSingle();
 
@@ -66,6 +66,7 @@ export async function GET() {
         email: profile.email,
         fullName: profile.full_name,
         role: profile.role,
+        adminPermissions: profile.admin_permissions,
         staffRole: profile.staff_role,
         outletId: profile.outlet_id,
         active: profile.active,

@@ -10,15 +10,9 @@ try {
   page.setDefaultTimeout(6500);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  let approvals = 0;
+
   let accessChanges = 0;
   let accountActive = true;
-  await page.route("**/api/admin/approve-lead", (route) => {
-    approvals++;
-    return route.fulfill({
-      json: { email: "pat@example.test", plan: "Growth Suite", slug: "test", renewalLabel: "15 January" },
-    });
-  });
   await page.route("**/api/admin/users", (route) => {
     if (route.request().method() === "PATCH") {
       accessChanges++;
@@ -56,13 +50,15 @@ try {
   assert.equal(await platformLogo.evaluate((image) => image.naturalWidth), 2172);
   await page.getByRole("link", { name: "View system health" }).click();
   await button("Run Health Check").click();
-  await page.getByText("Connected", { exact: true }).waitFor();
-  await open("sales", "Trial Requests & Onboarding");
-  await button("Review application").click();
-  assert.equal(approvals, 0);
-  await button("Approve trial & send invite").click();
-  await page.getByRole("heading", { name: "Owner invitation sent" }).waitFor();
-  assert.equal(approvals, 1);
+  await page.getByText("Connected", { exact: true }).first().waitFor();
+  await open("sales", "Demo Requests & Paid Onboarding");
+  await button("Activate Plan").click();
+  assert.equal(app.calls.paid, undefined);
+  await page.getByPlaceholder(/UPI-435/).fill("UTR-DEMO-123");
+  await button("Activate Paid Plan & Generate WhatsApp Link").click();
+  await page.getByRole("heading", { name: "Paid Plan Active — Send Link on WhatsApp" }).waitFor();
+  assert.equal(app.calls.paid.payment_ref, "manual:UTR-DEMO-123");
+  assert.equal(app.calls.paid.amount, 2124000);
 
   await open("outlets", "Brands & Outlets");
   await button("Suspend").click();
@@ -72,15 +68,15 @@ try {
   await button("Suspend outlet").click();
   await page.getByText("Indiranagar suspended.", { exact: true }).waitFor();
   assert.equal(app.outlet.status, "suspended");
-  await button("Activate").click();
+  await button("Restore").click();
   await button("Restore outlet").click();
   await page.getByText("Indiranagar restored.", { exact: true }).waitFor();
 
-  await open("subscriptions", "Subscriptions & Add-On Modules");
-  await button("+ Self-Order Kiosk").click();
+  await open("subscriptions", "Subscriptions & Portal Access Control");
+  await page.getByRole("button", { name: /Self-Order Kiosk/ }).click();
   assert.deepEqual(app.outlet.addons, []);
-  await button("Enable add-on").click();
-  await page.getByText("Self-Order Kiosk enabled.", { exact: true }).waitFor();
+  await button("Enable module").click();
+  await page.getByText("Self-Order Kiosk enabled for The Copper Spoon.", { exact: true }).waitFor();
   assert.deepEqual(app.outlet.addons, ["Self-Order Kiosk"]);
 
   await open("invoices", "Subscription Invoices");
@@ -92,12 +88,16 @@ try {
   await page.getByText("Payment recorded and subscription renewed.", { exact: true }).waitFor();
   assert.equal(app.calls.renew.payment_ref, "manual:SUP-UTR-12345");
 
-  await open("settings", "Platform Settings & Auth Users");
+  await open("settings", "Website & Brand CMS");
+  await button("Save Website Settings").click();
+  await page.getByText(/content saved to database/).waitFor();
+  assert.equal(app.calls.cms.brand_name, "Rakvih Software");
+  await button("Accounts and two-step sign-in").click();
   await button("Revoke access").click();
   await button("Cancel").click();
   assert.equal(accessChanges, 0);
   await button("Revoke access").click();
-  await page.getByRole("dialog").getByRole("button",{name:"Revoke access",exact:true}).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Revoke access", exact: true }).click();
   await button("Restore access").waitFor();
   assert.equal(accessChanges, 1);
   await button("Save Changes").click();

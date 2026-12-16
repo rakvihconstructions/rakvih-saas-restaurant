@@ -1,3 +1,5 @@
+import {siteOrigin} from "@/lib/siteOrigin";
+import {adminHome,adminPage} from "@/lib/adminAccess";
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { staffCanOpen } from "@/lib/access";
@@ -120,15 +122,22 @@ export async function middleware(request: NextRequest) {
   const profiles = await fetchSupabaseRest<
     Array<{
       id: string;
-      role: "super_admin" | "owner" | "staff";
+      admin_permissions?: string[];
+      role: "sub_admin" | "super_admin" | "owner" | "staff";
       outlet_id: string | null;
       staff_role: string | null;
       active: boolean;
     }>
-  >(`user_profiles?id=eq.${encodeURIComponent(user.id)}&select=id,role,outlet_id,active,staff_role&limit=1`);
+  >(`user_profiles?id=eq.${encodeURIComponent(user.id)}&select=id,role,outlet_id,active,staff_role,admin_permissions&limit=1`);
 
   const profile = profiles?.[0] ?? null;
 
+  if(profile?.active && profile.role==="sub_admin"){
+    if(pathname==="/login" && request.nextUrl.searchParams.has("error"))return response;
+    if(pathname.startsWith("/super-admin") && adminPage(profile,pathname))return response;
+    if(pathname.startsWith("/super-admin/"))return new NextResponse("Access denied. This module has not been assigned to your account.",{status:403});
+    return NextResponse.redirect(new URL(adminHome(profile),siteOrigin()||request.url));
+  }
   // If user is on /login and already has a valid active profile, send them straight to their portal
   if (pathname === "/login") {
     const hasErrorParam = request.nextUrl.searchParams.has("error");

@@ -192,7 +192,7 @@ export default function SuperAdminSubscriptionsPage() {
 
   const handleToggleAccess = (outlet: BrandOutlet) => {
     const suspend = outlet.status !== "suspended";
-    const nextStatus = suspend ? "suspended" : "active";
+    const nextStatus = suspend ? "suspended" : outlet.subscriptionEndsAt ? "active" : "trial";
     setReview({
       title: suspend ? "Suspend outlet access" : "Restore outlet access",
       summary: suspend
@@ -205,12 +205,8 @@ export default function SuperAdminSubscriptionsPage() {
       action: suspend ? "Suspend access" : "Restore access",
       danger: suspend,
       run: async () => {
-        const result = await supabaseRest<unknown[]>("brand_outlets", {
-          method: "PATCH",
-          query: new URLSearchParams({ id: "eq." + outlet.id }).toString(),
-          body: { status: nextStatus },
-        });
-        if (result?.length !== 1) throw Error("Could not update access status.");
+        const result=await fetch("/api/admin/outlet-access",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:outlet.id,previous:outlet.status,status:nextStatus})});
+        if(!result.ok)throw Error("Could not update access status. Refresh and retry.");
         setNotice(`${outlet.brandName} access ${suspend ? "suspended" : "restored"}.`);
         window.dispatchEvent(new Event("rk-refresh"));
       },

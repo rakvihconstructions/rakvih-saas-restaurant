@@ -34,7 +34,7 @@ try {
     env,
     stdio: "inherit",
   });
-  for (const suite of ["tests/browser.mjs", "tests/admin-browser.mjs"])
+  for (const suite of ["tests/terminal-ui.mjs","tests/panels.mjs","tests/admin-browser.mjs","tests/browser.mjs"])
     execFileSync(process.execPath, [suite], {
       env: { ...process.env, TEST_BUILD: target },
       stdio: "inherit",

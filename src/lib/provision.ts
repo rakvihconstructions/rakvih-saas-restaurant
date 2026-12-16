@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/siteOrigin";
 import { annualFees, subscriptionAmount } from "./subscriptionFees";
 import { createSupabaseAdminClient } from "./supabase/server";
 type PlanName = "Core POS" | "Growth Suite" | "Enterprise";
@@ -9,24 +10,11 @@ const PLAN_CONFIG: Record<PlanName, { annualFee: number; addons: string[] }> = {
   },
   "Growth Suite": {
     annualFee: annualFees["Growth Suite"],
-    addons: [
-      "KDS",
-      "Token Display",
-      "Captain App",
-      "Online Storefront",
-      "Inventory Pro",
-    ],
+    addons: ["KDS", "Token Display", "Captain App", "Online Storefront", "Inventory Pro"],
   },
   Enterprise: {
     annualFee: annualFees["Enterprise"],
-    addons: [
-      "KDS",
-      "Token Display",
-      "Captain App",
-      "Online Storefront",
-      "Self-Order Kiosk",
-      "Inventory Pro",
-    ],
+    addons: ["KDS", "Token Display", "Captain App", "Online Storefront", "Self-Order Kiosk", "Inventory Pro"],
   },
 };
 
@@ -38,11 +26,7 @@ export interface ProvisionOptions {
   extraAddons?: string[];
 }
 
-export async function provision(
-  leadId: string,
-  chosenPlan?: string,
-  options?: ProvisionOptions,
-) {
+export async function provision(leadId: string, chosenPlan?: string, options?: ProvisionOptions) {
   const admin = createSupabaseAdminClient();
   const { data: lead } = await admin
     .from("demo_leads")
@@ -50,8 +34,7 @@ export async function provision(
     .eq("id", leadId)
     .neq("status", "Converted")
     .maybeSingle();
-  if (!lead?.email || !process.env.SITE_URL)
-    throw Error("A pending request, email and SITE_URL are required.");
+  if (!lead?.email || !siteOrigin()) throw Error("A pending request, email and SITE_URL are required.");
 
   const plan = (chosenPlan || lead.outlet_count.split(" · ")[0]) as PlanName;
   if (!Object.hasOwn(PLAN_CONFIG, plan)) throw Error("Invalid package");
@@ -72,7 +55,7 @@ export async function provision(
 
   const { annualFee, addons } = PLAN_CONFIG[plan];
   const email = lead.email.trim().toLowerCase();
-  const siteUrl = process.env.SITE_URL.replace(/\/$/, "");
+  const siteUrl = siteOrigin();
   const redirectTo = `${siteUrl}/set-password`;
 
   const existing = await admin
@@ -122,23 +105,38 @@ export async function provision(
       ...addons,
       ...(Array.isArray(options?.extraAddons)
         ? options.extraAddons.filter((a) =>
-            ["KDS", "Token Display", "Captain App", "Online Storefront", "Self-Order Kiosk", "Inventory Pro"].includes(
-              a,
-            ),
+            [
+              "KDS",
+              "Token Display",
+              "Captain App",
+              "Online Storefront",
+              "Self-Order Kiosk",
+              "Inventory Pro",
+            ].includes(a),
           )
         : []),
     ]),
   );
 
-  const { data: created, error: failed } = await admin.rpc("activate_restaurant", {
-    lead_id: leadId,
-    owner_id: userId,
-    branch: options?.branch || "Main Branch",
-    package: plan,
-    fee: annualFee,
-    modules: mergedModules,
-    web_slug: slug,
-  });
+  const { data: created, error: failed } = await admin.rpc(
+    paymentRef ? "activate_paid_restaurant" : "activate_restaurant",
+    {
+      ...(paymentRef
+        ? {
+            payment_ref: "manual:" + paymentRef,
+            amount: subscriptionAmount(plan, annualFee, billingCycle),
+            cycle_name: billingCycle,
+          }
+        : {}),
+      lead_id: leadId,
+      owner_id: userId,
+      branch: options?.branch || "Main Branch",
+      package: plan,
+      fee: annualFee,
+      modules: mergedModules,
+      web_slug: slug,
+    },
+  );
   const outlet = Array.isArray(created) ? created[0] : created;
   if (failed || !outlet?.id) {
     if (existing?.data) throw Error("The additional branch was not confirmed.");
@@ -147,40 +145,8 @@ export async function provision(
     throw Error("Workspace could not be confirmed. Check the lead before retrying.");
   }
 
-  let renewalLabel: string = outlet.renewal_date;
-  let outletStatus: "active" | "trial" = "trial";
-
-  // Immediately activate as a paid subscription (no 30-day free trial) when paymentRef is provided.
-  if (paymentRef) {
-    await admin
-      .from("brand_outlets")
-      .update({ trial_ends_at: null, billing_cycle: billingCycle })
-      .eq("id", outlet.id);
-
-    const amountPaise = subscriptionAmount(plan, annualFee, billingCycle);
-    const { data: validUntil, error: renewErr } = await admin.rpc("record_renewal", {
-      outlet: outlet.id,
-      payment_ref: "manual:" + paymentRef,
-      amount: amountPaise,
-      cycle_name: billingCycle,
-    });
-
-    if (renewErr) {
-      throw Error("Account created, but payment reference could not be recorded. Check duplicate reference.");
-    }
-
-    outletStatus = "active";
-    if (validUntil) {
-      const parsed = new Date(validUntil);
-      if (!Number.isNaN(parsed.getTime())) {
-        renewalLabel = parsed.toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        });
-      }
-    }
-  }
+  const renewalLabel = outlet.renewal_date;
+  const outletStatus = outlet.status;
 
   return {
     ok: true,

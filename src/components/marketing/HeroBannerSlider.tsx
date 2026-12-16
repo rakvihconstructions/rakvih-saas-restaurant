@@ -1,4 +1,5 @@
 "use client";
+import {useSiteSettings} from "@/lib/useSiteSettings";
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -108,11 +109,33 @@ const HERO_SLIDES: HeroSlide[] = [
 ];
 
 export function HeroBannerSlider() {
+  const [slides, setSlides] = useState<(HeroSlide & { mobileImage?: string })[]>(HERO_SLIDES);
   const [activeSlide, setActiveSlide] = useState(0);
   const [prevSlide, setPrevSlide] = useState<number | null>(null);
   const [progressKey, setProgressKey] = useState(0);
+  const settings=useSiteSettings();
   const activeRef = useRef(0);
   const touchStartX = useRef<number | null>(null);
+
+  useEffect(() => {
+    const cmsSlides=settings.hero_slides;
+    if(!Array.isArray(cmsSlides)||!cmsSlides.length)return;
+        setSlides(
+          HERO_SLIDES.map((def, idx) => {
+            const ov = cmsSlides[idx] || {};
+            return {
+              ...def,
+              badge: ov.badge || def.badge,
+              titlePrefix: ov.titlePrefix ?? def.titlePrefix,
+              titleHighlight: ov.titleHighlight ?? def.titleHighlight,
+              titleGold: ov.titleGold ?? def.titleGold,
+              subtitle: ov.subtitle || def.subtitle,
+              image: ov.desktopImage || def.image,
+              mobileImage: ov.mobileImage || ov.desktopImage || def.image,
+            };
+          }),
+        );
+  }, [settings.hero_slides]);
 
   const transitionTo = (nextIdx: number) => {
     if (nextIdx === activeRef.current) return;
@@ -125,14 +148,14 @@ export function HeroBannerSlider() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = setInterval(() => {
-      const next = (activeRef.current + 1) % HERO_SLIDES.length;
+      const next = (activeRef.current + 1) % slides.length;
       setPrevSlide(activeRef.current);
       activeRef.current = next;
       setActiveSlide(next);
       setProgressKey((k) => k + 1);
     }, 3800);
     return () => clearInterval(timer);
-  }, [progressKey]);
+  }, [progressKey, slides.length]);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartX.current = e.touches[0]?.clientX ?? null;
@@ -145,26 +168,27 @@ export function HeroBannerSlider() {
     touchStartX.current = null;
     if (Math.abs(delta) < 35) return;
     if (delta < 0) {
-      transitionTo((activeSlide + 1) % HERO_SLIDES.length);
+      transitionTo((activeSlide + 1) % slides.length);
     } else {
-      transitionTo((activeSlide - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
+      transitionTo((activeSlide - 1 + slides.length) % slides.length);
     }
   };
 
-  const slide = HERO_SLIDES[activeSlide];
+  const slide = slides[activeSlide] || HERO_SLIDES[0];
   const SlideIcon = activeSlide === 0 ? TrendingUp : activeSlide === 1 ? Printer : QrCode;
 
-  const renderBannerStage = () => (
+  const renderBannerStage = (isMobileStage = false) => (
     <div
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
       className="rounded-3xl sm:rounded-[32px] bg-white/[0.08] backdrop-blur-xl border border-emerald-300/25 p-2 sm:p-3.5 shadow-[0_24px_70px_-20px_rgba(0,0,0,0.65)] ring-1 ring-white/10"
     >
       <div className="relative w-full aspect-[16/10] sm:aspect-[16/10] rounded-2xl sm:rounded-[24px] overflow-hidden bg-gradient-to-br from-[#F7FCF2] via-white to-[#EDF8E4] border border-white/20">
-        {HERO_SLIDES.map((s, idx) => {
+        {slides.map((s, idx) => {
           const isCurrent = idx === activeSlide;
           const isLeaving = idx === prevSlide && idx !== activeSlide;
           if (!isCurrent && !isLeaving) return null;
+          const imgSrc = isMobileStage ? s.mobileImage || s.image : s.image;
 
           return (
             <div
@@ -179,7 +203,7 @@ export function HeroBannerSlider() {
               }`}
             >
               <img
-                src={s.image}
+                src={imgSrc}
                 alt={s.imageAlt}
                 className={`w-full h-full ${
                   s.fit === "cover" ? "object-cover object-center" : "object-contain object-center p-1 sm:p-0"
@@ -287,7 +311,7 @@ export function HeroBannerSlider() {
         background:
           "radial-gradient(circle at 80% 18%, rgba(57,169,75,0.28) 0%, transparent 45%), radial-gradient(circle at 12% 85%, rgba(245,176,37,0.12) 0%, transparent 40%), linear-gradient(135deg, #071D12 0%, #0E3320 52%, #13442A 100%)",
       }}
-      className="home-banner relative overflow-hidden text-white pt-7 pb-10 sm:py-14 lg:py-20 border-b border-emerald-400/20"
+      className="home-banner relative overflow-hidden text-white pt-5 pb-7 sm:py-10 lg:py-12 border-b border-emerald-400/20"
     >
       {/* Architectural Emerald Aurora & Subtle Precision Grid */}
       <div
@@ -323,21 +347,21 @@ export function HeroBannerSlider() {
             </div>
 
             {/* Responsive Headline + Subtitle */}
-            <div className="animate-enter-left motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none-1 motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none space-y-2.5 sm:space-y-3 text-center lg:text-left">
-              <div className="lg:min-h-[120px] flex items-center justify-center lg:justify-start">
+            <div className="animate-enter-left-1 motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none space-y-2.5 sm:space-y-3 text-center lg:text-left">
+              <div className="lg:min-h-[112px] flex items-center justify-center lg:justify-start">
                 <h1
                   key={`title-${slide.id}`}
-                  className="text-[30px] leading-[1.1] sm:text-5xl lg:text-[52px] font-extrabold text-white tracking-[-0.03em] lg:leading-[1.06] animate-fade-up motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none"
+                  className="text-[30px] leading-[1.1] sm:text-5xl lg:text-[50px] font-extrabold text-white tracking-[-0.03em] lg:leading-[1.06] animate-fade-up motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none"
                 >
                   {slide.titlePrefix}
-                  <span className="bg-gradient-to-r from-[#8CF29E] via-[#5CD975] to-[#C8F59E] bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-r from-[#9BD966] via-[#63C24B] to-[#C8EA9E] bg-clip-text text-transparent">
                     {slide.titleHighlight}
                   </span>{" "}
                   <span className="text-[#F8C146]">{slide.titleGold}</span>
                 </h1>
               </div>
 
-              <div className="lg:min-h-[78px] flex items-start justify-center lg:justify-start">
+              <div className="lg:min-h-[68px] flex items-start justify-center lg:justify-start">
                 <p
                   key={`sub-${slide.id}`}
                   className="text-[13.5px] sm:text-[16px] text-emerald-100/85 leading-relaxed max-w-xl animate-fade-up motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none"
@@ -348,13 +372,13 @@ export function HeroBannerSlider() {
             </div>
 
             {/* MOBILE-FIRST BANNER STAGE (Appears right below Headline/Subtitle on phones & tablets) */}
-            <div className="banner-media lg:hidden pt-1">{renderBannerStage()}</div>
+            <div className="banner-media lg:hidden pt-1">{renderBannerStage(true)}</div>
 
             {/* Primary & Secondary Action Buttons */}
-            <div className="animate-enter-left motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none-2 motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none grid grid-cols-1 sm:flex sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-2.5 sm:gap-3 pt-1">
+            <div className="animate-enter-left-2 motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none grid grid-cols-1 sm:flex sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-2.5 sm:gap-3 pt-1">
               <a
                 href="/#tour"
-                className="demo-link group inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 rounded-full bg-gradient-to-r from-[#7CE88F] via-[#5CD975] to-[#43C45B] hover:brightness-105 text-[#072013] font-extrabold text-sm sm:text-base shadow-[0_14px_34px_-8px_rgba(92,217,117,0.55)] ring-1 ring-white/40 hover:-translate-y-0.5 transition duration-200"
+                className="demo-link btn-shimmer group inline-flex items-center justify-center gap-2 px-6 sm:px-7 py-3.5 rounded-full font-extrabold text-sm sm:text-base hover:-translate-y-0.5 transition duration-200"
               >
                 <span>View demo</span>
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -368,7 +392,7 @@ export function HeroBannerSlider() {
             </div>
 
             {/* DESKTOP-ONLY Frosted Emerald 3-Slide Vertical Stack Controls */}
-            <div className="hidden lg:flex animate-enter-left motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none-3 motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none items-stretch gap-2.5 pt-1">
+            <div className="hidden lg:flex animate-enter-left-3 motion-reduce:animate-none motion-reduce:opacity-100 motion-reduce:transform-none items-stretch gap-2.5 pt-1">
               <div className="flex-1 grid grid-cols-1 gap-1.5">
                 {HERO_SLIDES.map((s, idx) => {
                   const isActive = idx === activeSlide;

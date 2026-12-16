@@ -23,10 +23,11 @@ export default function OwnerDashboardPage() {
   const [range, setRange] = useState("Last 30 Days");
 
   const days=range==="Today"?1:range==="Last 7 Days"?7:30;
-  const start=new Date();start.setHours(0,0,0,0);start.setDate(start.getDate()-days+1);
-  const validOrders=orders.filter(o=>o.status!=="cancelled"&&o.createdAt>=start.getTime());
+  const dayMs=86400000, istOffset=19800000;
+  const start=Math.floor((Date.now()+istOffset)/dayMs)*dayMs-istOffset-(days-1)*dayMs;
+  const validOrders=orders.filter(o=>o.status!=="cancelled"&&o.createdAt>=start && o.createdAt<start+days*dayMs);
   const paid=validOrders.filter(o=>o.paymentStatus==="paid");
-  const liveSales=paid.reduce((sum,o)=>sum+o.total,0);
+  const liveSales=paid.reduce((sum,o)=>sum+o.total-(o.refunded||0),0);
   const avgBill=paid.length?Math.round(liveSales/paid.length):0;
   const recentOrders=validOrders.slice(0,4);
   const units=new Map<string,number>();
@@ -34,7 +35,7 @@ export default function OwnerDashboardPage() {
   const topItems=menuItems.filter(i=>units.has(i.id)).sort((a,b)=>units.get(b.id)!-units.get(a.id)!).slice(0,4);
   const series=Array.from({length:days},(_,i)=>{
    const date=new Date(start);date.setDate(date.getDate()+i);
-   return {label:date.toLocaleDateString("en-IN",{day:"numeric",month:"short"}),amount:paid.filter(o=>new Date(o.createdAt).toDateString()===date.toDateString()).reduce((s,o)=>s+o.total,0)};
+   return {label:date.toLocaleDateString("en-IN",{day:"numeric",month:"short",timeZone:"Asia/Kolkata"}),amount:paid.filter(o=>o.createdAt>=date.getTime() && o.createdAt<date.getTime()+dayMs).reduce((s,o)=>s+o.total-(o.refunded||0),0)};
   });
   const peak=Math.max(1,...series.map(v=>v.amount));
 
@@ -100,9 +101,9 @@ export default function OwnerDashboardPage() {
           sparkColor="green"
         />
         <StatCard
-          label="Total Revenue"
+          label="Net Sales"
           value={`₹${(liveSales).toLocaleString("en-IN")}`}
-          subtext="Payments received"
+          subtext={"After ₹"+paid.reduce((n,o)=>n+(o.refunded||0),0).toFixed(2)+" in refunds on these bills"}
           subtextTone="positive"
           icon={IndianRupee}
           iconBg="bg-[#FDE293]"
@@ -120,7 +121,7 @@ export default function OwnerDashboardPage() {
           sparkColor="lavender"
         />
         <StatCard
-          label="Avg Order Value"
+          label="Avg Net Order Value"
           value={`₹${avgBill}`}
           subtext="Paid orders"
           subtextTone="positive"
@@ -138,7 +139,7 @@ export default function OwnerDashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h2 className="text-base sm:text-lg font-extrabold text-[#16212E] flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-[#1EA84B]" />
-              <span>Sales Overview</span>
+              <span>Net Sales Overview</span>
             </h2>
             <div className="flex items-center gap-4 text-xs font-bold text-[#6D8276]">
               <span className="inline-flex items-center gap-1.5">

@@ -107,6 +107,7 @@ function PosBillingWorkspace({
   const [historyCustomerId, setHistoryCustomerId] = useState<string>(customers[0]?.id || "");
 
   const [discountPercent, setDiscountPercent] = useState<number>(0);
+  const [appliedCode,setAppliedCode]=useState("");
   const [couponCode, setCouponCode] = useState("");
   const [showVoucherInput, setShowVoucherInput] = useState(false);
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("UPI");
@@ -221,7 +222,8 @@ function PosBillingWorkspace({
   const displayItems = cart.length > 0 ? cart : activeTableOrder?.items || [];
   const totalItemCount = displayItems.reduce((s, i) => s + i.quantity, 0);
   const subtotal = displayItems.reduce((s, i) => s + i.price * i.quantity, 0);
-  const discountAmount = !cart.length && activeTableOrder && discountPercent===0 ? activeTableOrder.discountAmount : Math.round((subtotal * discountPercent) / 100);
+  const voucher=coupons.find(c=>c.code===appliedCode && c.active && c.minOrder<=subtotal);
+  const discountAmount = voucher && cart.length ? (voucher.type==="flat"?Math.min(voucher.value,subtotal):Math.round(subtotal*voucher.value/100)) : !cart.length && activeTableOrder && discountPercent===0 ? activeTableOrder.discountAmount : Math.round((subtotal * discountPercent) / 100);
   const taxable = Math.max(0, subtotal - discountAmount);
   const cgst = Number((taxable * ((currentBrandOutlet?.gstRate??5)/200)).toFixed(2));
   const sgst = Number((taxable * ((currentBrandOutlet?.gstRate??5)/200)).toFixed(2));
@@ -238,11 +240,12 @@ function PosBillingWorkspace({
       showToast(`Min order ₹${found.minOrder} required for ${found.code}`);
       return;
     }
-    if (found.type === "percent") {
-      setDiscountPercent(found.value);
-    } else {
-      setDiscountPercent(Math.min(50, Math.round((found.value / Math.max(1, subtotal)) * 100)));
-    }
+    if(!cart.length || activeTableOrder)return showToast("Apply a coupon to a new bill before sending it.");
+    if(found.expiresAt && Date.parse(found.expiresAt)<=Date.now())return showToast("Coupon expired.");
+    if(found.maxUses && found.usageCount>=found.maxUses)return showToast("Coupon redemption limit reached.");
+    if(found.perAccountLimit)return showToast("This coupon requires a signed-in customer account.");
+    setDiscountPercent(0);
+    setAppliedCode(found.code);
     showToast(`Applied voucher ${found.code}`);
     setShowVoucherInput(false);
   };
@@ -256,7 +259,7 @@ function PosBillingWorkspace({
     if(activeTableOrder){
       if(orderType!=="dine-in")return showToast("Start a new order first.");
       if(await appendItemsToOrder(activeTableOrder.id,cart,"POS")){
-        setCart([]);setDiscountPercent(0);showToast("Dishes added to the open bill.");
+        setCart([]);setAppliedCode("");setDiscountPercent(0);showToast("Dishes added to the open bill.");
       }
       return;
     }
@@ -269,13 +272,13 @@ function PosBillingWorkspace({
       customerPhone: resolvedCustomerPhone,
       items: cart,
       discountAmount,
-      discountLabel: discountPercent > 0 ? `${discountPercent}% OFF` : undefined,
+      discountLabel: voucher ? "coupon:"+voucher.code : discountPercent > 0 ? `${discountPercent}% OFF` : undefined,
       packagingCharge: packaging,
       paymentMode: "Unpaid",
       paymentStatus: "pending",
     });
     if(!created)return;
-    setCart([]);
+    setCart([]);setAppliedCode("");
     if (customerMode === "new" && customerName.trim()) {
       setCustomerName("");
       setCustomerPhone("");
@@ -296,14 +299,14 @@ function PosBillingWorkspace({
         customerPhone: resolvedCustomerPhone,
         items: cart,
         discountAmount,
-        discountLabel: discountPercent > 0 ? `${discountPercent}% OFF` : undefined,
+        discountLabel: voucher ? "coupon:"+voucher.code : discountPercent > 0 ? `${discountPercent}% OFF` : undefined,
         packagingCharge: packaging,
         paymentMode,
         paymentStatus: "paid",
       });
       if(!created)return;
       setReceiptOrder(created);
-      setCart([]);
+      setCart([]);setAppliedCode("");
       setDiscountPercent(0);
       if (customerMode === "new" && customerName.trim()) {
         setCustomerName("");
@@ -331,17 +334,18 @@ function PosBillingWorkspace({
     <div
       className="min-h-screen flex flex-col p-2.5 sm:p-4 gap-3.5"
       style={{
-        background: "linear-gradient(115deg, #D9EE9B 0%, #E7F3C9 45%, #D6E4F0 100%)",
+        background: "radial-gradient(ellipse at top left, #DFF1D5, transparent 62%), #F4F8F1",
       }}
     >
       {/* Top Floating POS Navigation Pill Bar */}
-      <header className="max-w-[1640px] w-full mx-auto bg-white/85 backdrop-blur-md rounded-full px-3 sm:px-5 h-15 py-2 border border-white/90 shadow-soft flex items-center justify-between gap-2 sm:gap-3">
-        <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-          <BrandLogo
+      <header className="max-w-[1640px] w-full mx-auto bg-white rounded-3xl flex-wrap px-3 sm:px-5 h-15 py-2 border border-white/90 shadow-soft flex items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center flex-wrap gap-2 sm:gap-4 min-w-0">
+          <BrandLogo truncate
             variant="light"
             size="sm"
-            title={currentBrandOutlet ? `${currentBrandOutlet.brandName} POS` : "DinePulse POS"}
+            title={currentBrandOutlet ? `${currentBrandOutlet.brandName} POS` : "Restaurant POS"}
             subtitle={currentBrandOutlet?.outletName || "Cashier Terminal"}
+            logoUrl={currentBrandOutlet?.websiteConfig?.logoUrl}
           />
 
           <nav className="flex items-center gap-1 bg-[#F2F5EC] p-1 rounded-full">
@@ -355,7 +359,7 @@ function PosBillingWorkspace({
               onClick={() => setPosView("menu")}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold transition ${
                 posView === "menu"
-                  ? "bg-[#CFC5FF] text-[#2B1D73] shadow-xs"
+                  ? "bg-[#C7F7A7] text-[#103D2B] shadow-xs"
                   : "text-slate-600 hover:text-[#1A3A2A]"
               }`}
             >
@@ -368,7 +372,7 @@ function PosBillingWorkspace({
               }}
               className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold transition ${
                 posView === "customers"
-                  ? "bg-[#CFC5FF] text-[#2B1D73] shadow-xs"
+                  ? "bg-[#C7F7A7] text-[#103D2B] shadow-xs"
                   : "text-slate-600 hover:text-[#1A3A2A]"
               }`}
             >
@@ -385,7 +389,7 @@ function PosBillingWorkspace({
         </div>
 
         {/* Center Search / Barcode Input */}
-        <div className="hidden lg:flex items-center flex-1 max-w-xs relative">
+        <div className="flex items-center flex-auto min-w-[180px] lg:max-w-xs relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5" />
           <input
             value={posView === "menu" ? search : customerSearch}
@@ -411,15 +415,15 @@ function PosBillingWorkspace({
             placeholder={
               posView === "menu" ? "Search dish or scan SKU (DP-101)..." : "Search customer name or phone..."
             }
-            className="w-full pl-9 pr-4 py-1.5 rounded-full bg-[#F4F7EF] border border-white text-xs text-[#1A3A2A] focus:outline-none focus:bg-white focus:border-[#B5A5FF]"
+            className="w-full pl-9 pr-4 py-1.5 rounded-full bg-[#F4F7EF] border border-white text-xs text-[#1A3A2A] focus:outline-none focus:bg-white focus:border-[#67B374]"
           />
         </div>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center flex-wrap gap-1.5 sm:gap-2">
           <button
             onClick={() => setShowScanner(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#2B1D73] hover:bg-[#3F2DA3] text-white text-xs font-extrabold shadow-xs transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#103D2B] hover:bg-[#196340] text-white text-xs font-extrabold shadow-xs transition"
             title="Open Barcode / QR Item Scanner"
           >
             <ScanBarcode className="w-3.5 h-3.5" />
@@ -452,7 +456,7 @@ function PosBillingWorkspace({
       </header>
 
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-white text-[#1D1645] px-4 py-3 rounded-2xl shadow-elevated text-xs sm:text-sm font-bold flex items-center gap-2 border border-[#D4CAFF]">
+        <div className="fixed bottom-5 right-5 z-50 bg-white text-[#103821] px-4 py-3 rounded-2xl shadow-elevated text-xs sm:text-sm font-bold flex items-center gap-2 border border-[#D2E6D2]">
           <CheckCircle2 className="w-4 h-4 text-[#2E9240] shrink-0" />
           <span>{toast}</span>
         </div>
@@ -490,7 +494,7 @@ function PosBillingWorkspace({
                 value={customerSearch}
                 onChange={(e) => setCustomerSearch(e.target.value)}
                 placeholder="Search by customer name or phone..."
-                className="w-full pl-9 pr-4 py-2 rounded-full bg-[#F7FCF4] border border-[#DCEAD5] text-xs font-semibold focus:outline-none focus:border-[#43B856]"
+                className="w-full pl-9 pr-4 py-2 rounded-full bg-[#F7FCF4] border border-[#DCEAD5] text-xs font-semibold focus:outline-none focus:border-[#176039]"
               />
             </div>
 
@@ -504,7 +508,7 @@ function PosBillingWorkspace({
                     onClick={() => setHistoryCustomerId(c.id)}
                     className={`w-full text-left p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 ${
                       isSelected
-                        ? "bg-[#F3EEFF] border-[#B9AAFF] ring-1 ring-[#D7CCFF]"
+                        ? "bg-[#E8F7E5] border-[#78BC81] ring-1 ring-[#D6EFD0]"
                         : "bg-[#FAFDFA] border-[#E8F2E4] hover:bg-white"
                     }`}
                   >
@@ -558,7 +562,7 @@ function PosBillingWorkspace({
                       setPosView("menu");
                       showToast(`Selected ${activeHistoryCustomer.name} for new order!`);
                     }}
-                    className="px-4 py-2.5 rounded-full bg-gradient-to-r from-[#2E9240] to-[#43B856] text-white text-xs font-extrabold shadow-brand inline-flex items-center gap-1.5"
+                    className="px-4 py-2.5 rounded-full bg-gradient-to-r from-[#2E9240] to-[#176039] text-white text-xs font-extrabold shadow-brand inline-flex items-center gap-1.5"
                   >
                     <Plus className="w-3.5 h-3.5" /> Start Order for {activeHistoryCustomer.name.split(" ")[0]}
                   </button>
@@ -623,7 +627,7 @@ function PosBillingWorkspace({
                             </span>
                             <button
                               onClick={() => setReceiptOrder(ord)}
-                              className="font-extrabold text-[#5B3EE8] hover:underline"
+                              className="font-extrabold text-[#145537] hover:underline"
                             >
                               View Thermal Bill →
                             </button>
@@ -640,7 +644,7 @@ function PosBillingWorkspace({
           </div>
         </div>
       ) : (
-        /* MAIN POS BILLING WORKSPACE: Left (Order Line + Explore Menu) | Right (Pastel Lavender Order Details) */
+        /* MAIN POS BILLING WORKSPACE: Left (Order Line + Explore Menu) | Right (Soft green Order Details) */
         <div className="flex-1 max-w-[1640px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* LEFT COLUMN (8 Cols) */}
           <div className="lg:col-span-8 flex flex-col gap-4">
@@ -659,17 +663,17 @@ function PosBillingWorkspace({
                       return (
                         <button
                           key={t}
-                          onClick={() => {setOrderType(t);setPendingId("");setDiscountPercent(0)}}
+                          onClick={() => {setOrderType(t);setPendingId("");setAppliedCode("");setDiscountPercent(0)}}
                           className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold capitalize transition ${
                             active
-                              ? "bg-[#CFC5FF] text-[#2B1D73] shadow-xs"
+                              ? "bg-[#C7F7A7] text-[#103D2B] shadow-xs"
                               : "text-slate-600 hover:text-[#16212E]"
                           }`}
                         >
                           <span>{t.replace("-", " ")}</span>
                           <span
                             className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                              active ? "bg-white text-[#2B1D73]" : "bg-slate-100 text-slate-500"
+                              active ? "bg-white text-[#103D2B]" : "bg-slate-100 text-slate-500"
                             }`}
                           >
                             {count}
@@ -682,7 +686,7 @@ function PosBillingWorkspace({
 
                 <button
                   onClick={() => setShowMergeModal(true)}
-                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-white/80 hover:bg-white text-xs font-bold text-[#35238A] border border-white transition"
+                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-white/80 hover:bg-white text-xs font-bold text-[#145837] border border-white transition"
                 >
                   <Merge className="w-3.5 h-3.5" /> Merge Tables <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -699,8 +703,8 @@ function PosBillingWorkspace({
                     t.status === "free"
                       ? "bg-[#EFF3F6] text-slate-500"
                       : t.status === "bill_requested"
-                        ? "bg-[#8BD3F7] text-[#0D3E5C]"
-                        : "bg-[#CCF056] text-[#294000]";
+                        ? "bg-[#FCE8B8] text-[#66420C]"
+                        : "bg-[#C4F3B0] text-[#124426]";
                   const statusLabel =
                     t.status === "free"
                       ? "Available"
@@ -714,12 +718,12 @@ function PosBillingWorkspace({
                       onClick={() => {
                         setOrderType("dine-in");
                         setSelectedTableId(t.id);setPendingId("");
-                        setCart([]);
+                        setCart([]);setAppliedCode("");
                       }}
                       className={`min-w-[205px] bg-white/95 rounded-2xl p-3 text-left border transition shrink-0 shadow-xs hover:shadow-soft ${
                         selected
-                          ? "border-[#7E63F9] ring-2 ring-[#CFC5FF]"
-                          : "border-white hover:border-[#CFC5FF]"
+                          ? "border-[#489562] ring-2 ring-[#C7F7A7]"
+                          : "border-white hover:border-[#C7F7A7]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -766,13 +770,13 @@ function PosBillingWorkspace({
                       onClick={() => setSelectedCategory("all")}
                       className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition ${
                         selectedCategory === "all"
-                          ? "bg-[#CFC5FF] text-[#2B1D73] shadow-xs"
+                          ? "bg-[#C7F7A7] text-[#103D2B] shadow-xs"
                           : "text-slate-600 hover:text-[#16212E]"
                       }`}
                     >
                       <span>All</span>
                       {selectedCategory === "all" && (
-                        <span className="px-1.5 py-0.5 rounded-full bg-white text-[10px] text-[#2B1D73]">
+                        <span className="px-1.5 py-0.5 rounded-full bg-white text-[10px] text-[#103D2B]">
                           {menuItems.filter((m) => m.available && m.stockQuantity !== 0).length}
                         </span>
                       )}
@@ -788,13 +792,13 @@ function PosBillingWorkspace({
                           onClick={() => setSelectedCategory(cat.id)}
                           className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition ${
                             active
-                              ? "bg-[#CFC5FF] text-[#2B1D73] shadow-xs"
+                              ? "bg-[#C7F7A7] text-[#103D2B] shadow-xs"
                               : "text-slate-600 hover:text-[#16212E]"
                           }`}
                         >
                           <span>{cat.name}</span>
                           {active && (
-                            <span className="px-1.5 py-0.5 rounded-full bg-white text-[10px] text-[#2B1D73]">
+                            <span className="px-1.5 py-0.5 rounded-full bg-white text-[10px] text-[#103D2B]">
                               {catCount}
                             </span>
                           )}
@@ -818,17 +822,6 @@ function PosBillingWorkspace({
                 </div>
               </div>
 
-              {/* Mobile Search */}
-              <div className="lg:hidden relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search dish or code..."
-                  className="w-full pl-9 pr-4 py-2 rounded-full bg-white/90 border border-white text-xs focus:outline-none focus:border-[#B5A5FF]"
-                />
-              </div>
-
               {/* 3-Column Horizontal Dish Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
                 {filteredMenu.map((item) => {
@@ -837,18 +830,25 @@ function PosBillingWorkspace({
                     <div
                       key={item.id}
                       className={`bg-white/95 rounded-2xl p-2.5 border shadow-xs hover:shadow-soft transition flex items-center gap-3 ${
-                        qty > 0 ? "border-[#B9AAFF] ring-1 ring-[#DFD8FF]" : "border-white"
+                        qty > 0 ? "border-[#78BC81] ring-1 ring-[#F5FBF2]" : "border-white"
                       }`}
                     >
-                      <div
+                      <button
+                        type="button"
+                        aria-label={"Add " + item.name}
                         onClick={() => addToCart(item)}
-                        className="relative w-22 h-22 sm:w-24 sm:h-24 rounded-xl overflow-hidden shrink-0 cursor-pointer"
+                        className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden shrink-0 grid place-items-center bg-[#EAF6E4] text-[#34754A]"
                       >
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                          className="w-full h-full object-cover hover:scale-105 transition duration-300"
-                        />
+                        <ChefHat aria-hidden className="w-8 h-8" />
+                        {item.image && (
+                          <img
+                            key={item.image}
+                            src={item.image}
+                            alt=""
+                            onError={(event) => { event.currentTarget.hidden = true; }}
+                            className="absolute inset-0 w-full h-full object-cover bg-white hover:scale-105 transition duration-300"
+                          />
+                        )}
                         <span
                           className={`absolute top-1.5 left-1.5 w-4 h-4 rounded bg-white/95 flex items-center justify-center border ${
                             item.vegType === "veg" ? "border-emerald-600" : "border-amber-600"
@@ -860,13 +860,13 @@ function PosBillingWorkspace({
                             }`}
                           />
                         </span>
-                      </div>
+                      </button>
 
                       <div className="flex-1 min-w-0 flex flex-col justify-between h-full py-0.5">
                         <div>
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[10px] font-bold text-slate-400 truncate">
-                              {getCategoryName(item.categoryId)} · <span className="font-mono text-[#5B3EE8]">{getItemSku(item, menuItems.findIndex((m) => m.id === item.id))}</span>
+                              {getCategoryName(item.categoryId)} · <span className="font-mono text-[#145537]">{getItemSku(item, menuItems.findIndex((m) => m.id === item.id))}</span>
                             </span>
                             <span className="text-xs sm:text-sm font-extrabold text-[#16212E] shrink-0">
                               ₹{item.price}
@@ -887,7 +887,7 @@ function PosBillingWorkspace({
                               disabled={qty === 0}
                               className={`w-6 h-6 rounded-full flex items-center justify-center transition ${
                                 qty > 0
-                                  ? "bg-[#2B1D73] text-white hover:bg-[#3F2DA3]"
+                                  ? "bg-[#103D2B] text-white hover:bg-[#196340]"
                                   : "bg-slate-100 text-slate-300 cursor-not-allowed"
                               }`}
                             >
@@ -900,8 +900,8 @@ function PosBillingWorkspace({
                               onClick={() => addToCart(item)}
                               className={`w-6 h-6 rounded-full flex items-center justify-center transition ${
                                 qty > 0
-                                  ? "bg-[#2B1D73] text-white hover:bg-[#3F2DA3]"
-                                  : "bg-slate-100 text-slate-500 hover:bg-[#CFC5FF] hover:text-[#2B1D73]"
+                                  ? "bg-[#103D2B] text-white hover:bg-[#196340]"
+                                  : "bg-slate-100 text-slate-500 hover:bg-[#C7F7A7] hover:text-[#103D2B]"
                               }`}
                             >
                               <Plus className="w-3 h-3" />
@@ -912,7 +912,7 @@ function PosBillingWorkspace({
                             <button
                               onClick={() => removeByMenuItem(item.id)}
                               title="Remove item"
-                              className="w-7 h-7 rounded-full bg-[#F3F0FF] hover:bg-[#E2DBFF] text-[#4B36C7] flex items-center justify-center transition"
+                              className="w-7 h-7 rounded-full bg-[#ECF6E9] hover:bg-[#DEF3D7] text-[#19613E] flex items-center justify-center transition"
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
@@ -920,7 +920,7 @@ function PosBillingWorkspace({
                             <button
                               onClick={() => addToCart(item)}
                               title="Add to order"
-                              className="w-7 h-7 rounded-full bg-[#CFC5FF] hover:bg-[#BDB0FF] text-[#2B1D73] flex items-center justify-center shadow-xs transition active:scale-95"
+                              className="w-7 h-7 rounded-full bg-[#C7F7A7] hover:bg-[#A8E98A] text-[#103D2B] flex items-center justify-center shadow-xs transition active:scale-95"
                             >
                               <Plus className="w-4 h-4" />
                             </button>
@@ -934,24 +934,24 @@ function PosBillingWorkspace({
             </section>
           </div>
 
-          {/* RIGHT COLUMN (4 Cols): SOFT PASTEL LAVENDER ORDER DETAILS PANEL */}
+          {/* RIGHT COLUMN (4 Cols): SOFT GREEN ORDER DETAILS PANEL */}
           <aside
-            className="lg:col-span-4 rounded-3xl border border-[#C6B9FF] shadow-elevated flex flex-col justify-between lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] overflow-hidden"
+            className="lg:col-span-4 rounded-3xl border border-[#C5DFCA] shadow-elevated flex flex-col justify-between lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] overflow-hidden"
             style={{
-              background: "linear-gradient(180deg, #DFD8FF 0%, #D3C9FF 55%, #E0DAFF 100%)",
+              background: "linear-gradient(180deg, #F5FBF2 0%, #EDF8E8 55%, #F9FCF6 100%)",
             }}
           >
             {/* Header */}
-            <div className="p-4 pb-3 space-y-2.5 border-b border-[#C6B9FF]/70">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-extrabold text-[#1E1548]">Order Details</h2>
+            <div className="p-4 pb-3 space-y-2.5 border-b border-[#C5DFCA]/70">
+              <div className="flex items-center justify-between -mx-4 -mt-4 px-4 py-3.5 bg-gradient-to-r from-[#0B3526] to-[#196443]">
+                <h2 className="text-base font-extrabold text-white">Order Details <span className="ml-1 rounded-full bg-[#C7F7A7] px-2 text-xs text-[#103821]">{totalItemCount}</span></h2>
                 <button
                   onClick={() => {
-                    setCart([]);
+                    setCart([]);setAppliedCode("");
                     setDiscountPercent(0);
                     setCouponCode("");
                   }}
-                  className="text-xs font-bold text-[#4B36C7] underline underline-offset-2 hover:text-[#2B1D73]"
+                  className="text-xs font-bold text-[#D9FFC8] underline underline-offset-2 hover:text-white"
                 >
                   Cancel
                 </button>
@@ -962,11 +962,11 @@ function PosBillingWorkspace({
                 {(["dine-in", "takeaway", "delivery"] as OrderType[]).map((t) => (
                   <button
                     key={t}
-                    onClick={() => {setOrderType(t);setPendingId("");setDiscountPercent(0)}}
+                    onClick={() => {setOrderType(t);setPendingId("");setAppliedCode("");setDiscountPercent(0)}}
                     className={`py-1.5 rounded-full text-xs font-extrabold capitalize transition ${
                       orderType === t
-                        ? "bg-[#3C28A8] text-white shadow-xs"
-                        : "text-[#3B2E7A] hover:bg-white/60"
+                        ? "bg-[#115438] text-white shadow-xs"
+                        : "text-[#1F5637] hover:bg-white/60"
                     }`}
                   >
                     {t.replace("-", " ")}
@@ -982,8 +982,8 @@ function PosBillingWorkspace({
                     onClick={() => setCustomerMode("existing")}
                     className={`py-1 rounded-full text-[11px] font-extrabold inline-flex items-center justify-center gap-1 transition ${
                       customerMode === "existing"
-                        ? "bg-white text-[#2B1D73] shadow-xs"
-                        : "text-[#4A3D8F] hover:bg-white/40"
+                        ? "bg-white text-[#103D2B] shadow-xs"
+                        : "text-[#245637] hover:bg-white/40"
                     }`}
                   >
                     <UserCheck className="w-3 h-3" /> Existing Customer
@@ -993,8 +993,8 @@ function PosBillingWorkspace({
                     onClick={() => setCustomerMode("new")}
                     className={`py-1 rounded-full text-[11px] font-extrabold inline-flex items-center justify-center gap-1 transition ${
                       customerMode === "new"
-                        ? "bg-white text-[#2B1D73] shadow-xs"
-                        : "text-[#4A3D8F] hover:bg-white/40"
+                        ? "bg-white text-[#103D2B] shadow-xs"
+                        : "text-[#245637] hover:bg-white/40"
                     }`}
                   >
                     <UserPlus className="w-3 h-3" /> New Customer
@@ -1006,7 +1006,7 @@ function PosBillingWorkspace({
                     <select
                       value={selectedCustomerId}
                       onChange={(e) => setSelectedCustomerId(e.target.value)}
-                      className="w-full px-3.5 py-2 rounded-2xl bg-white/85 border border-white text-xs font-bold text-[#1E1548] focus:outline-none focus:bg-white"
+                      className="w-full px-3.5 py-2 rounded-2xl bg-white/85 border border-white text-xs font-bold text-[#103821] focus:outline-none focus:bg-white"
                     >
                       <option value="">Select Existing Customer (Walk-in)</option>
                       {customers.map((c) => (
@@ -1027,7 +1027,7 @@ function PosBillingWorkspace({
                             setHistoryCustomerId(selectedCustomerRecord.id);
                             setPosView("customers");
                           }}
-                          className="font-extrabold text-[#4B36C7] inline-flex items-center gap-1 hover:underline"
+                          className="font-extrabold text-[#19613E] inline-flex items-center gap-1 hover:underline"
                         >
                           <History className="w-3 h-3" /> History
                         </button>
@@ -1040,20 +1040,20 @@ function PosBillingWorkspace({
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
                       placeholder="Guest Name"
-                      className="w-full px-3 py-2 rounded-2xl bg-white/85 border border-white text-xs font-semibold text-[#1E1548] placeholder:text-[#786BB8] focus:outline-none focus:bg-white"
+                      className="w-full px-3 py-2 rounded-2xl bg-white/85 border border-white text-xs font-semibold text-[#103821] placeholder:text-[#577562] focus:outline-none focus:bg-white"
                     />
                     <input
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       placeholder="Mobile No."
-                      className="w-full px-3 py-2 rounded-2xl bg-white/85 border border-white text-xs font-semibold text-[#1E1548] placeholder:text-[#786BB8] focus:outline-none focus:bg-white"
+                      className="w-full px-3 py-2 rounded-2xl bg-white/85 border border-white text-xs font-semibold text-[#103821] placeholder:text-[#577562] focus:outline-none focus:bg-white"
                     />
                   </div>
                 )}
 
                 {pendingBills.length>0&&(
                  <select aria-label="Pending bills" value={pendingId} disabled={cart.length>0}
-                 onChange={e=>{setPendingId(e.target.value);setDiscountPercent(0)}}
+                 onChange={e=>{setPendingId(e.target.value);setAppliedCode("");setDiscountPercent(0)}}
                  className="w-full rounded-2xl bg-white px-3 py-2 text-xs font-bold">
                    <option value="">New order</option>
                    {pendingBills.map(o=><option key={o.id} value={o.id}>{o.orderNumber} · {o.channel} · ₹{o.total}</option>)}
@@ -1063,9 +1063,9 @@ function PosBillingWorkspace({
                     value={selectedTableId}
                     onChange={(e) => {
                       setSelectedTableId(e.target.value);setPendingId("");
-                      setCart([]);
+                      setCart([]);setAppliedCode("");
                     }}
-                    className="w-full px-3.5 py-2 rounded-2xl bg-white/75 border border-white text-xs font-bold text-[#1E1548] focus:outline-none focus:bg-white"
+                    className="w-full px-3.5 py-2 rounded-2xl bg-white/75 border border-white text-xs font-bold text-[#103821] focus:outline-none focus:bg-white"
                   >
                     {tables.map((t) => (
                       <option key={t.id} value={t.id}>
@@ -1076,22 +1076,22 @@ function PosBillingWorkspace({
                 )}
               </div>
 
-              <div className="flex items-center justify-between pt-0.5 text-[11px] font-bold text-[#4A3D8F]">
+              <div className="flex items-center justify-between pt-0.5 text-[11px] font-bold text-[#245637]">
                 <span>
                   {activeTableOrder && cart.length === 0
                     ? `Order ${activeTableOrder.orderNumber}`
                     : `New Order · ${(orderType==="dine-in"&&selectedTable?.number) || orderType.toUpperCase()}`}
                 </span>
-                <span>{totalItemCount} Items</span>
+                <span>{totalItemCount} {totalItemCount === 1 ? "Item" : "Items"}</span>
               </div>
             </div>
 
             {/* Scrollable White Floating Cart Cards */}
             <div className="flex-1 overflow-y-auto p-3.5 space-y-2.5 min-h-[170px]">
               {displayItems.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-center py-8 text-[#5B4F9E]">
+                <div className="h-full flex flex-col items-center justify-center text-center py-8 text-[#35684D]">
                   <ChefHat className="w-10 h-10 mb-2 opacity-50" />
-                  <p className="text-sm font-extrabold text-[#2B1D73]">No items added yet</p>
+                  <p className="text-sm font-extrabold text-[#103D2B]">No items added yet</p>
                   <p className="text-xs opacity-80">Tap + on any dish or pick a running table</p>
                 </div>
               ) : (
@@ -1107,7 +1107,7 @@ function PosBillingWorkspace({
                       {cart.length > 0 && (
                         <button
                           onClick={() => removeItem(it.id)}
-                          className="w-5 h-5 rounded-full bg-[#F3F0FF] hover:bg-[#E3DCFF] text-[#4B36C7] flex items-center justify-center shrink-0"
+                          className="w-5 h-5 rounded-full bg-[#ECF6E9] hover:bg-[#DAF1D7] text-[#19613E] flex items-center justify-center shrink-0"
                           title="Remove"
                         >
                           <X className="w-3 h-3" />
@@ -1119,7 +1119,7 @@ function PosBillingWorkspace({
                         <div className="inline-flex items-center gap-2">
                           <button
                             onClick={() => updateQty(it.id, -1)}
-                            className="w-6 h-6 rounded-full bg-[#2B1D73] text-white flex items-center justify-center hover:bg-[#3F2DA3]"
+                            className="w-6 h-6 rounded-full bg-[#103D2B] text-white flex items-center justify-center hover:bg-[#196340]"
                           >
                             <Minus className="w-3 h-3" />
                           </button>
@@ -1128,7 +1128,7 @@ function PosBillingWorkspace({
                           </span>
                           <button
                             onClick={() => updateQty(it.id, 1)}
-                            className="w-6 h-6 rounded-full bg-[#2B1D73] text-white flex items-center justify-center hover:bg-[#3F2DA3]"
+                            className="w-6 h-6 rounded-full bg-[#103D2B] text-white flex items-center justify-center hover:bg-[#196340]"
                           >
                             <Plus className="w-3 h-3" />
                           </button>
@@ -1138,7 +1138,7 @@ function PosBillingWorkspace({
                           Qty {it.quantity} × ₹{it.price}
                         </span>
                       )}
-                      <span className="px-3.5 py-1 rounded-full bg-[#E1F2FE] text-xs font-extrabold text-[#16212E]">
+                      <span className="px-3.5 py-1 rounded-full bg-[#E1F5DA] text-xs font-extrabold text-[#16212E]">
                         ₹{it.price * it.quantity}
                       </span>
                     </div>
@@ -1148,17 +1148,17 @@ function PosBillingWorkspace({
             </div>
 
             {/* Footer */}
-            <div className="p-3.5 pt-3 border-t border-[#C6B9FF]/80 bg-[#D7CEFF]/60 space-y-2.5">
+            <div className="p-3.5 pt-3 border-t border-[#C5DFCA]/80 bg-[#E1F2DD]/60 space-y-2.5">
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => setShowSplitModal(true)}
-                  className="py-1.5 px-3 rounded-full border border-[#9E8DF5] bg-white/50 hover:bg-white text-[11px] font-extrabold text-[#2B1D73] inline-flex items-center justify-center gap-1 transition"
+                  className="py-1.5 px-3 rounded-full border border-[#75AB81] bg-white/50 hover:bg-white text-[11px] font-extrabold text-[#103D2B] inline-flex items-center justify-center gap-1 transition"
                 >
                   <Split className="w-3.5 h-3.5" /> Split Bill
                 </button>
                 <button
                   onClick={() => setShowVoucherInput((v) => !v)}
-                  className="py-1.5 px-3 rounded-full border border-[#9E8DF5] bg-white/50 hover:bg-white text-[11px] font-extrabold text-[#2B1D73] inline-flex items-center justify-center gap-1 transition"
+                  className="py-1.5 px-3 rounded-full border border-[#75AB81] bg-white/50 hover:bg-white text-[11px] font-extrabold text-[#103D2B] inline-flex items-center justify-center gap-1 transition"
                 >
                   <Tag className="w-3.5 h-3.5" /> Voucher Code
                 </button>
@@ -1170,20 +1170,20 @@ function PosBillingWorkspace({
                     value={couponCode}
                     onChange={(e) => setCouponCode(e.target.value)}
                     placeholder="WELCOME10"
-                    className="flex-1 px-3 py-1.5 rounded-full bg-white text-xs uppercase text-[#1E1548] border border-white focus:outline-none"
+                    className="flex-1 px-3 py-1.5 rounded-full bg-white text-xs uppercase text-[#103821] border border-white focus:outline-none"
                   />
                   <button
                     onClick={applyCoupon}
-                    className="px-3.5 py-1.5 rounded-full bg-[#3C28A8] text-white text-xs font-bold"
+                    className="px-3.5 py-1.5 rounded-full bg-[#115438] text-white text-xs font-bold"
                   >
                     Apply
                   </button>
                   <button
-                    onClick={() => setDiscountPercent(discountPercent === 10 ? 0 : 10)}
+                    onClick={() => {setAppliedCode("");setDiscountPercent(discountPercent === 10 ? 0 : 10)}}
                     className={`px-2.5 py-1.5 rounded-full text-xs font-bold ${
                       discountPercent === 10
                         ? "bg-[#2E9240] text-white"
-                        : "bg-white text-[#2B1D73]"
+                        : "bg-white text-[#103D2B]"
                     }`}
                   >
                     10%
@@ -1205,8 +1205,8 @@ function PosBillingWorkspace({
                       onClick={() => {if(p.mode==="Split"){if(cart.length){showToast("Save the bill with KOT to KDS before recording a split payment.");return;}window.location.assign("/pos/operations");return;}setPaymentMode(p.mode)}}
                       className={`py-1.5 rounded-2xl text-[10px] font-extrabold flex flex-col items-center gap-0.5 border transition ${
                         paymentMode === p.mode
-                          ? "bg-[#3C28A8] text-white border-[#3C28A8]"
-                          : "bg-white/85 text-[#2B1D73] border-white hover:bg-white"
+                          ? "bg-[#115438] text-white border-[#115438]"
+                          : "bg-white/85 text-[#103D2B] border-white hover:bg-white"
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
@@ -1227,7 +1227,7 @@ function PosBillingWorkspace({
                     {packaging > 0 ? ` + Pkg ₹${packaging}` : ""}
                   </span>
                   {discountAmount > 0 && (
-                    <span className="text-[#268B3C] font-bold">-₹{discountAmount}</span>
+                    <span className="text-[#115438] font-bold">-₹{discountAmount}</span>
                   )}
                 </div>
               </div>
@@ -1235,13 +1235,13 @@ function PosBillingWorkspace({
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={handleGenerateKot}
-                  className="py-3 rounded-full bg-[#F5B025] hover:bg-[#E09B14] text-white text-xs sm:text-sm font-extrabold shadow-xs transition"
+                  className="py-3 rounded-full bg-[#FFDA80] hover:bg-[#F9CA62] text-[#503505] text-xs sm:text-sm font-extrabold shadow-xs transition"
                 >
                   KOT to KDS
                 </button>
                 <button
                   onClick={handleSettleAndPrint}
-                  className="py-3 rounded-full bg-gradient-to-r from-[#38AA4C] to-[#268B3C] hover:brightness-105 text-white text-xs sm:text-sm font-extrabold shadow-brand inline-flex items-center justify-center gap-1.5 transition"
+                  className="py-3 rounded-full bg-gradient-to-r from-[#1D7249] to-[#115438] hover:brightness-105 text-white text-xs sm:text-sm font-extrabold shadow-brand inline-flex items-center justify-center gap-1.5 transition"
                 >
                   <Printer className="w-4 h-4" /> Settle &amp; Print
                 </button>
@@ -1253,10 +1253,10 @@ function PosBillingWorkspace({
 
       {/* 80mm Thermal Receipt Preview Modal */}
       {receiptOrder && (
-        <div className="fixed inset-0 z-50 bg-[#1D1645]/35 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#103821]/35 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm max-h-[92vh] overflow-y-auto w-full p-6 shadow-elevated space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold uppercase text-[#268B3C]">{receiptOrder.offlineQueued?"Provisional receipt · queued":receiptOrder.paymentStatus==="paid"?"Payment recorded":"Payment pending"}</span>
+              <span className="text-xs font-extrabold uppercase text-[#115438]">{receiptOrder.offlineQueued?"Provisional receipt · queued":receiptOrder.paymentStatus==="paid"?"Payment recorded":"Payment pending"}</span>
               <button onClick={() => setReceiptOrder(null)} className="p-1 rounded-lg hover:bg-slate-100">
                 <X className="w-5 h-5" />
               </button>
@@ -1323,7 +1323,7 @@ function PosBillingWorkspace({
                 window.print();
                 setReceiptOrder(null);
               }}
-              className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#38AA4C] to-[#268B3C] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5"
+              className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#1D7249] to-[#115438] text-white text-sm font-bold inline-flex items-center justify-center gap-1.5"
             >
               <Printer className="w-4 h-4" /> Print Thermal Receipt
             </button>
@@ -1333,10 +1333,10 @@ function PosBillingWorkspace({
 
       {/* Split Bill Modal */}
       {showSplitModal && (
-        <div className="fixed inset-0 z-50 bg-[#1D1645]/35 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#103821]/35 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm max-h-[92vh] overflow-y-auto w-full p-6 shadow-elevated space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-[#1E1548]">Split Bill Calculator</h3>
+              <h3 className="text-lg font-extrabold text-[#103821]">Split Bill Calculator</h3>
               <button onClick={() => setShowSplitModal(false)}>
                 <X className="w-5 h-5" />
               </button>
@@ -1344,19 +1344,19 @@ function PosBillingWorkspace({
             <p className="text-xs text-slate-500">
               Total Bill: <strong>₹{grandTotal}</strong>
             </p>
-            <div className="flex items-center justify-between bg-[#F3F0FF] p-3 rounded-2xl">
-              <span className="text-xs font-bold text-[#2B1D73]">Split equally between:</span>
+            <div className="flex items-center justify-between bg-[#ECF6E9] p-3 rounded-2xl">
+              <span className="text-xs font-bold text-[#103D2B]">Split equally between:</span>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setSplitWays(Math.max(2, splitWays - 1))}
-                  className="w-7 h-7 rounded-full bg-white border border-[#D4CAFF] font-bold"
+                  className="w-7 h-7 rounded-full bg-white border border-[#D2E6D2] font-bold"
                 >
                   -
                 </button>
-                <span className="font-extrabold text-[#1E1548]">{splitWays}</span>
+                <span className="font-extrabold text-[#103821]">{splitWays}</span>
                 <button
                   onClick={() => setSplitWays(splitWays + 1)}
-                  className="w-7 h-7 rounded-full bg-white border border-[#D4CAFF] font-bold"
+                  className="w-7 h-7 rounded-full bg-white border border-[#D2E6D2] font-bold"
                 >
                   +
                 </button>
@@ -1364,11 +1364,11 @@ function PosBillingWorkspace({
             </div>
             <div className="p-4 rounded-2xl bg-[#EEF8EA] text-center">
               <p className="text-xs font-bold text-[#227D34]">Per Guest Share</p>
-              <p className="text-3xl font-extrabold text-[#268B3C]">₹{Math.ceil(grandTotal / splitWays)}</p>
+              <p className="text-3xl font-extrabold text-[#115438]">₹{Math.ceil(grandTotal / splitWays)}</p>
             </div>
             <button
               onClick={() => setShowSplitModal(false)}
-              className="w-full py-2.5 rounded-full bg-[#3C28A8] hover:bg-[#2F1E8B] text-white text-sm font-bold"
+              className="w-full py-2.5 rounded-full bg-[#115438] hover:bg-[#092D21] text-white text-sm font-bold"
             >
               Done
             </button>
@@ -1378,10 +1378,10 @@ function PosBillingWorkspace({
 
       {/* Merge Tables Modal */}
       {showMergeModal && (
-        <div className="fixed inset-0 z-50 bg-[#1D1645]/35 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#103821]/35 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm max-h-[92vh] overflow-y-auto w-full p-6 shadow-elevated space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-[#1E1548]">Merge Running Tables</h3>
+              <h3 className="text-lg font-extrabold text-[#103821]">Merge Running Tables</h3>
               <button onClick={() => setShowMergeModal(false)}>
                 <X className="w-5 h-5" />
               </button>
@@ -1417,7 +1417,7 @@ function PosBillingWorkspace({
                   showToast(ok ? "Tables merged into one combined bill!" : "Select two distinct running tables");
                   setShowMergeModal(false);
                 }}
-                className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#38AA4C] to-[#268B3C] text-white text-sm font-bold"
+                className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#1D7249] to-[#115438] text-white text-sm font-bold"
               >
                 Merge Bills
               </button>
@@ -1428,15 +1428,15 @@ function PosBillingWorkspace({
 
       {/* Day Close Modal */}
       {showDayClose && (
-        <div className="fixed inset-0 z-50 bg-[#1D1645]/35 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#103821]/35 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-elevated space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-[#1E1548]">Daily Sales Summary</h3>
+              <h3 className="text-lg font-extrabold text-[#103821]">Daily Sales Summary</h3>
               <button onClick={() => setShowDayClose(false)}>
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="space-y-2 text-sm bg-[#F3F0FF] p-4 rounded-2xl text-[#1E1548]">
+            <div className="space-y-2 text-sm bg-[#ECF6E9] p-4 rounded-2xl text-[#103821]">
               <div className="flex justify-between">
                 <span>Total Orders Today</span>
                 <strong>{todayOrders.length}</strong>
@@ -1459,7 +1459,7 @@ function PosBillingWorkspace({
                 const rows=["Bill,Total,Payment,Status",...todayOrders.map(o=>[o.orderNumber,o.total,o.paymentMode,o.paymentStatus].join(","))];
                 const url=URL.createObjectURL(new Blob([rows.join("\n")],{type:"text/csv"}));const a=document.createElement("a");a.href=url;a.download="daily-sales.csv";a.click();URL.revokeObjectURL(url);
               }}
-              className="w-full py-3 rounded-full bg-gradient-to-r from-[#38AA4C] to-[#268B3C] text-white text-sm font-bold"
+              className="w-full py-3 rounded-full bg-gradient-to-r from-[#1D7249] to-[#115438] text-white text-sm font-bold"
             >
               Download Daily Sales CSV
             </button>

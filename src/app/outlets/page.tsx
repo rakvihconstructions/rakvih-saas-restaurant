@@ -40,16 +40,16 @@ export default function Outlets() {
       <ScrollProgressBar />
       <MarketingHeader />
       <main>
-        <section className="relative isolate flex min-h-[58svh] items-end overflow-hidden bg-[#082415] text-white">
+        <section className="relative isolate flex min-h-[40svh] items-end overflow-hidden bg-[#082415] text-white">
           <img src={formats[active][2]} key={active} alt="" className="venue absolute inset-0 -z-20 h-full w-full object-cover"/>
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#031a10]/95 via-[#031a10]/60 to-transparent"/>
-          <div className="mx-auto w-full max-w-7xl px-5 py-16 sm:px-8 lg:py-24">
-            <p className="mb-6 text-xs font-bold uppercase tracking-[.24em] text-green-200">Outlet types</p>
-            <h1 className="text-5xl font-extrabold leading-[1.03] tracking-[-.05em] sm:text-7xl lg:text-8xl">Built for the way<br/><span className="font-serif font-normal italic text-[#c1f99f]">you serve.</span></h1>
-            <a href="#formats" className="mt-8 inline-flex items-center gap-4 rounded-full border border-white/50 bg-black/20 px-6 py-3 font-bold backdrop-blur hover:bg-white/20">Find your format <ArrowRight className="rotate-90" size={18}/></a>
+          <div className="mx-auto w-full max-w-7xl px-5 py-10 sm:px-8 lg:py-12">
+            <p className="mb-3 text-xs font-bold uppercase tracking-[.24em] text-[#9BD966]">Outlet types</p>
+            <h1 className="text-4xl font-extrabold leading-[1.05] tracking-[-.04em] sm:text-6xl lg:text-7xl">Built for the way<br/><span className="font-serif font-normal italic text-[#9BD966]">you serve.</span></h1>
+            <a href="#formats" className="mt-5 inline-flex items-center gap-3 rounded-full border border-white/50 bg-black/20 px-5 py-2.5 text-sm font-bold backdrop-blur hover:bg-white/20">Find your format <ArrowRight className="rotate-90" size={17}/></a>
           </div>
         </section>
-        <section id="formats" className="mx-auto grid max-w-7xl scroll-mt-20 items-center gap-8 px-5 py-16 sm:px-8 lg:grid-cols-[4fr_5fr] lg:gap-16 lg:py-24">
+        <section id="formats" className="mx-auto grid max-w-7xl scroll-mt-20 items-center gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[4fr_5fr] lg:gap-12 lg:py-12">
           <div>
             <h2 className="mb-7 text-3xl font-extrabold tracking-tight sm:text-5xl">How do you serve?</h2>
             {formats.map(([name, description], i) => (
@@ -67,7 +67,7 @@ export default function Outlets() {
             <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-7 pt-20 text-2xl font-bold text-white">{formats[active][0]}</figcaption>
           </figure>
         </section>
-        <section className="flex flex-wrap items-center justify-center gap-7 bg-[#103821] px-5 py-16 text-white">
+        <section className="flex flex-wrap items-center justify-center gap-5 bg-[#103821] px-5 py-8 text-white">
           <h2 className="text-3xl font-bold tracking-tight">Find your plan</h2>
           <Link href="/pricing" className="demo-link inline-flex items-center gap-3 rounded-full px-6 py-4 font-bold">Compare software plans <ArrowRight size={18}/></Link>
         </section>

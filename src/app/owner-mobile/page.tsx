@@ -211,7 +211,13 @@ function OwnerMobileWorkspace() {
   return (
     <div className="min-h-screen bg-gray-100">
       <AppTopbar
-        title="Owner Mobile App (PWA)"
+        title={
+          currentBrandOutlet
+            ? `${currentBrandOutlet.brandName} Mobile`
+            : "Owner Mobile App"
+        }
+        subtitle={currentBrandOutlet?.outletName || "Owner PWA"}
+        logoUrl={currentBrandOutlet?.websiteConfig?.logoUrl}
         badge="MOBILE"
         rightSlot={
           <button

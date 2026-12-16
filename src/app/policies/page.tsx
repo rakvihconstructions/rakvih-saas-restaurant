@@ -27,7 +27,7 @@ export default function Policies() {
   return (
     <>
       <MarketingHeader />
-      <main className="mx-auto max-w-3xl space-y-10 px-6 py-16 text-emerald-950">
+      <main className="mx-auto max-w-3xl space-y-6 px-6 py-8 sm:py-10 text-emerald-950">
         <h1 className="text-4xl font-bold">Service information</h1>
         {policies.map(([id, title, text]) => (
           <section key={id} id={id} className="scroll-mt-28">

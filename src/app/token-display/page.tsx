@@ -3,11 +3,24 @@
 import React, { useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { mapOrder } from "@/lib/supabase/queries";
-import { Volume2, VolumeX, Clock } from "lucide-react";
-import { AppTopbar } from "@/components/layout/AppTopbar";
-import { DevicePairingGate, PairedOutletBadge } from "@/components/auth/DevicePairingGate";
+import {
+  Volume2,
+  VolumeX,
+  ChefHat,
+  BellRing,
+  CookingPot,
+  ConciergeBell,
+  Maximize,
+  Minimize,
+  LogOut,
+  WifiOff,
+  Ticket,
+} from "lucide-react";
+import { BrandLogo } from "@/components/ui/BrandLogo";
+import { DevicePairingGate } from "@/components/auth/DevicePairingGate";
 import { PlanGate } from "@/components/auth/PlanGate";
 
+import styles from "./board.module.css";
 import { BrandOutlet } from "@/types/pos";
 
 export default function TokenDisplayPage() {
@@ -36,14 +49,31 @@ function TokenDisplayWorkspace({
   const [orders, setOrders] = useState<ReturnType<typeof mapOrder>[]>([]);
   const [soundOn, setSoundOn] = useState(false);
   const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [full, setFull] = useState(false);
+  const [notice, setNotice] = useState("");
+  React.useEffect(() => {
+    const sync = () => setFull(!!document.fullscreenElement);
+    sync();
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
   const audio = React.useRef<AudioContext | null>(null);
   React.useEffect(() => {
     let stopped = false;
     let ready = new Set<string>();
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
-      const result = await getSupabaseBrowserClient().rpc("display_queue");
+      const result = await getSupabaseBrowserClient()
+        .rpc("display_queue")
+        .abortSignal(AbortSignal.timeout(12000));
       if (stopped) return;
+      setLoading(false);
+      if (result.error) {
+        setError(true);
+        timer = setTimeout(refresh, 4000);
+        return;
+      }
       const next: typeof orders = (result.data || []).map(mapOrder);
       const ids = new Set(next.filter((o) => o.kotStatus === "ready").map((o) => o.id));
       const ctx = audio.current;
@@ -81,82 +111,149 @@ function TokenDisplayWorkspace({
   );
   const readyTokens = orders.filter((o) => o.kotStatus === "ready" && o.status !== "cancelled");
   return (
-    <div className="min-h-screen bg-[#070B14] text-white flex flex-col">
-      <AppTopbar
-        title={`${pairedOutlet.brandName} Token TV`}
-        subtitle={pairedOutlet.outletName}
-        badge="TV SCREEN"
-        dark
-        rightSlot={
-          <div className="flex items-center gap-2">
-            <button
-              onClick={toggleChime}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 text-xs font-bold"
-            >
-              {soundOn ? (
-                <Volume2 className="w-4 h-4 text-emerald-400" />
-              ) : (
-                <VolumeX className="w-4 h-4 text-gray-400" />
-              )}
-              <span className="hidden sm:inline">{soundOn ? "Chime On" : "Muted"}</span>
-            </button>
-            <PairedOutletBadge outlet={pairedOutlet} onUnpair={requestUnpair} />
+    <div className={styles.screen}>
+      <header>
+        <div className={styles.brand}>
+          <BrandLogo
+            variant="dark"
+            title={pairedOutlet.brandName}
+            subtitle={pairedOutlet.outletName}
+            logoUrl={pairedOutlet.websiteConfig?.logoUrl}
+            truncate
+          />
+        </div>
+        <span className={styles.live} data-active={!loading && !error}>
+          {error ? "Reconnecting" : loading ? "Connecting" : "Live"}
+        </span>
+        <Time />
+        <button
+          title={soundOn ? "Mute chime" : "Enable chime"}
+          aria-pressed={soundOn}
+          onClick={() => {
+            setNotice("");
+            void toggleChime().catch(() => setNotice("Sound unavailable on this device"));
+          }}
+        >
+          {soundOn ? <Volume2 /> : <VolumeX />}
+        </button>
+        <button
+          title={full ? "Exit fullscreen" : "Enter fullscreen"}
+          onClick={async () => {
+            setNotice("");
+            try {
+              if (document.fullscreenElement) await document.exitFullscreen();
+              else await document.documentElement.requestFullscreen();
+            } catch {
+              setNotice("Fullscreen unavailable on this device");
+            }
+          }}
+        >
+          {full ? <Minimize /> : <Maximize />}
+        </button>
+        <button
+          title="Sign out"
+          onClick={() => {
+            if (window.confirm("Sign out of this display?")) requestUnpair();
+          }}
+        >
+          <LogOut />
+        </button>
+      </header>
+      <main>
+        {error || loading ? (
+          <div className={styles.offline} role="status">
+            {error && <WifiOff />}
+            {error ? "Connection lost. Retrying automatically…" : "Loading orders…"}
           </div>
-        }
-      />
-
-      <main className="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-6 rounded-3xl bg-white/5 border border-white/10 p-5 sm:p-6 flex flex-col">
-          <div className="flex items-center justify-between pb-4 mb-5 border-b border-white/10">
-            <div className="flex items-center gap-2.5">
-              <Clock className="w-6 h-6 text-amber-400" />
-              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-amber-300">PREPARING</h2>
-            </div>
-            <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-extrabold">
-              {preparingTokens.length}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-2 gap-3">
-            {preparingTokens.map((o) => (
-              <div
-                key={o.id}
-                className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-4 text-center"
-              >
-                <p className="text-3xl sm:text-4xl font-extrabold text-white">#{o.tokenNumber}</p>
-                <p className="text-[11px] font-bold text-amber-300 mt-1 uppercase">{o.channel}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="lg:col-span-6 rounded-3xl bg-emerald-500/10 border border-emerald-500/30 p-5 sm:p-6 flex flex-col">
-          <div className="flex items-center justify-between pb-4 mb-5 border-b border-emerald-500/20">
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-emerald-300">
-                READY FOR PICKUP
-              </h2>
-            </div>
-            <span className="px-3 py-1 rounded-full bg-emerald-500/25 text-emerald-200 text-xs font-extrabold">
-              {readyTokens.length}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            {readyTokens.map((o) => (
-              <div
-                key={o.id}
-                className="rounded-2xl bg-emerald-500 text-ink-950 p-5 text-center shadow-elevated"
-              >
-                <p className="text-4xl sm:text-5xl font-extrabold">#{o.tokenNumber}</p>
-                <p className="text-xs font-extrabold uppercase mt-1 opacity-80">
-                  {o.tableNumber ? `Table ${o.tableNumber}` : o.channel}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {error && <p role="alert">Queue unavailable. Check your connection.</p>}
+        ) : (
+          <>
+            <Lane orders={preparingTokens} />
+            <Lane orders={readyTokens} ready />
+          </>
+        )}
       </main>
+      <footer>
+        <Ticket />
+        {notice || "When your token is ready, collect your order at the counter."}
+      </footer>
     </div>
+  );
+}
+
+function Time() {
+  const [time, setTime] = useState("");
+  React.useEffect(() => {
+    const tick = () =>
+      setTime(
+        new Date().toLocaleTimeString("en-IN", {
+          timeZone: "Asia/Kolkata",
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      );
+    tick();
+    const id = setInterval(tick, 10000);
+    return () => clearInterval(id);
+  }, []);
+  return <time>{time}</time>;
+}
+
+function Lane({ orders, ready = false }: { orders: ReturnType<typeof mapOrder>[]; ready?: boolean }) {
+  const pages = Math.ceil(orders.length / 6);
+  const [index, setIndex] = useState(0);
+  React.useEffect(() => {
+    setIndex(0);
+    if (pages <= 1) return;
+    const timer = setInterval(() => setIndex((n) => (n + 1) % pages), 7000);
+    return () => clearInterval(timer);
+  }, [pages]);
+  const current = index < pages ? index : 0;
+  const visible = orders.slice(current * 6, current * 6 + 6);
+  const Icon = ready ? BellRing : ChefHat;
+  const Art = ready ? ConciergeBell : CookingPot;
+  return (
+    <section className={styles.lane} data-ready={ready}>
+      <div className={styles.heading}>
+        <i>
+          <Icon />
+        </i>
+        <h2>{ready ? "Ready for pickup" : "Preparing"}</h2>
+        <b>{orders.length}</b>
+      </div>
+      {!visible.length ? (
+        <div className={styles.empty}>
+          <div>
+            <Art strokeWidth={1.4} />
+          </div>
+          <strong>{ready ? "Waiting for pickup tokens" : "Waiting for orders"}</strong>
+          <span>{ready ? "Watch this side for your number" : "New tokens will appear here"}</span>
+        </div>
+      ) : (
+        <div
+          className={styles.grid}
+          style={{
+            gridTemplateColumns: visible.length < 3 ? "1fr" : "repeat(2,1fr)",
+            gridTemplateRows:
+              "repeat(" + (visible.length < 3 ? visible.length : Math.ceil(visible.length / 2)) + ",1fr)",
+          }}
+        >
+          {visible.map((order) => (
+            <div className={styles.token} key={order.id}>
+              <strong
+                style={{ fontSize: "min(52cqh, " + 138 / (String(order.tokenNumber).length + 1) + "cqw)" }}
+              >
+                #{order.tokenNumber}
+              </strong>
+              <span>{order.tableNumber ? "Table " + order.tableNumber : order.channel}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {pages > 1 && (
+        <div className={styles.page}>
+          Page {current + 1} of {pages}
+        </div>
+      )}
+    </section>
   );
 }

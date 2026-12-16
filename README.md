@@ -2,6 +2,10 @@
 
 The Next.js application uses Supabase Auth, PostgreSQL row-level security and Realtime. Restaurant employees use individual accounts. Guests use the storefront API. The service-role key belongs only on the server.
 
+## Admin release
+
+See [the release checks and migration order](docs/admin-production-review.md). The base schema alone does not install the admin extensions.
+
 ## Local development
 
 Use Node 24 and run `npm ci`. Copy `.env.example` to `.env.local` only if you have no existing local configuration. Use a separate development Supabase project. Set the URL, anon key, service-role key and `SITE_URL` to the exact browser origin without a trailing slash. Run the database setup below, then `npm run dev`.
@@ -19,7 +23,7 @@ Configure the Supabase Auth site URL, allow `/set-password` on the full site ori
 
 ## Client onboarding
 
-Choose a package on `/pricing` and submit `/contact`. By default the administrator reviews the request in `/super-admin/sales`. Set `AUTO_APPROVE_TRIALS=true` for automatic invitations. Failed automatic activations stay in the sales queue for follow-up. An approved trial starts with 30 days, four tables and a disabled sample dish. A second branch can be assigned to an existing owner through admin outlet creation. Switching outlets changes the active outlet across that owner's sessions.
+Use the demo form on the home page for restaurant onboarding. The separate contact form submits general enquiries. Review requests under /super-admin/sales. After verifying receipt, select a plan and enter a unique payment reference. Paid activation creates the outlet and subscription together. Share setup links only with the verified owner. A second branch can be assigned to the same owner through outlet creation. Switching outlets changes the active outlet across that owner's sessions.
 
 After accepting the invitation, the owner sets a password, signs in and opens `/portal`. Configure invoice details, edit and enable dishes in `/owner/menu`, invite individual operators in `/owner/staff`, then test the POS, kitchen and display. Use dedicated Kiosk and Display accounts on public devices. Avoid owner sessions on unattended hardware.
 

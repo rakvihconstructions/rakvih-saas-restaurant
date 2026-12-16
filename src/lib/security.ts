@@ -1,3 +1,4 @@
+import {siteOrigin} from "./siteOrigin";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { createSupabaseAdminClient } from "./supabase/server";
@@ -28,7 +29,7 @@ export function validPost(req: Request) {
   const origin = req.headers.get("origin");
   return (
     (!origin ||
-      origin === (process.env.SITE_URL || new URL(req.url).origin) ||
+      origin === siteOrigin() || (!process.env.SITE_URL && process.env.NODE_ENV==="development" && origin === new URL(req.url).origin) ||
       (origin.startsWith("https://") &&
         Object.hasOwn(JSON.parse(process.env.VERIFIED_STOREFRONTS || "{}"), origin.slice(8)))) &&
     req.headers.get("content-type")?.startsWith("application/json") &&

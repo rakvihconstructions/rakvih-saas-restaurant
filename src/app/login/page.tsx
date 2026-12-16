@@ -1,4 +1,5 @@
 "use client";
+import {adminHome} from "@/lib/adminAccess";
 
 import React, { Suspense, useEffect, useState } from "react";
 
@@ -43,7 +44,7 @@ function LoginContent() {
   useEffect(() => {
     if (urlError === "inactive") {
       setError("Your account has been deactivated or is missing an active profile. Contact your administrator.");
-    } else if (urlError === "no_outlet") {
+    } else if(urlError==="no_permissions"){setError("Ask the primary administrator to assign a module.");} else if (urlError === "no_outlet") {
       setError("Your account is not linked to an active restaurant outlet. Contact support.");
     }
   }, [urlError]);
@@ -80,6 +81,9 @@ function LoginContent() {
       return;
     }
 
+    if(me.profile.role==="sub_admin"){
+      window.location.replace(adminHome(me.profile));return;
+    }
     if (me.profile.role === "super_admin") {
       const target = nextPath && nextPath.startsWith("/super-admin") ? nextPath : "/super-admin";
       window.location.replace(target);

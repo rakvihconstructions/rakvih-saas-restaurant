@@ -70,19 +70,19 @@ export default function PricingPage() {
       <ScrollProgressBar />
       <MarketingHeader />
 
-      <section className="price-hero relative overflow-hidden px-4 pb-32 pt-16 text-center">
+      <section className="price-hero relative overflow-hidden px-4 pb-20 pt-10 text-center">
         <div className="relative mx-auto max-w-4xl">
           <p className="text-xs font-bold uppercase tracking-[.22em] text-green-800">Pricing per outlet</p>
-          <h1 className="my-5 text-5xl font-extrabold tracking-tight sm:text-7xl">
+          <h1 className="my-3 text-4xl font-extrabold tracking-tight sm:text-6xl">
             Plans for <em className="font-serif font-normal text-green-800">every scale.</em>
           </h1>
           <p>Choose the tools you need for one counter or an entire restaurant group.</p>
-          <div className="mt-8 inline-flex rounded-full bg-[#0b3624] p-1.5 shadow-lg">
+          <div className="mt-6 inline-flex rounded-full bg-[#0b3624] p-1.5 shadow-lg">
             <button
               aria-pressed={billingCycle === "annual"} onClick={() => setBillingCycle("annual")}
-              className={`px-5 py-2.5 rounded-full text-xs font-extrabold transition ${
+              className={`px-5 py-2 rounded-full text-xs font-extrabold transition ${
                 billingCycle === "annual"
-                  ? "bg-gradient-to-r from-[#7CE88F] to-[#43C45B] text-[#072013] shadow-brand"
+                  ? "bg-gradient-to-r from-[#39A94B] to-[#247634] text-white shadow-brand"
                   : "text-emerald-100/80 hover:text-white"
               }`}
             >
@@ -90,9 +90,9 @@ export default function PricingPage() {
             </button>
             <button
               aria-pressed={billingCycle === "monthly"} onClick={() => setBillingCycle("monthly")}
-              className={`px-5 py-2.5 rounded-full text-xs font-extrabold transition ${
+              className={`px-5 py-2 rounded-full text-xs font-extrabold transition ${
                 billingCycle === "monthly"
-                  ? "bg-gradient-to-r from-[#7CE88F] to-[#43C45B] text-[#072013] shadow-brand"
+                  ? "bg-gradient-to-r from-[#39A94B] to-[#247634] text-white shadow-brand"
                   : "text-emerald-100/80 hover:text-white"
               }`}
             >
@@ -102,7 +102,7 @@ export default function PricingPage() {
         </div>
       </section>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 -mt-12 pb-20 space-y-16 relative z-10">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 -mt-10 pb-10 space-y-10 relative z-10">
         {/* Plans Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {PLANS.map((plan,index) => {

@@ -80,7 +80,7 @@ export default function FeaturesPage() {
       <ScrollProgressBar />
       <MarketingHeader />
       <main>
-        <section className="relative overflow-hidden border-b border-emerald-300/20 bg-gradient-to-br from-[#071D12] via-[#103A24] to-[#16452B] px-5 py-16 text-white sm:px-8 sm:py-24">
+        <section className="relative overflow-hidden border-b border-emerald-300/20 bg-gradient-to-br from-[#071D12] via-[#103A24] to-[#16452B] px-5 py-8 text-white sm:px-8 sm:py-12">
           <div aria-hidden="true" className="pointer-events-none absolute -left-40 -top-40 h-[500px] w-[500px] rounded-full bg-emerald-400/10 blur-3xl" />
           <div className="relative mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-2">
             <ScrollReveal>
@@ -101,13 +101,13 @@ export default function FeaturesPage() {
             </ScrollReveal>
           </div>
         </section>
-        <nav aria-label="Feature sections" className="border-b border-[#DCEACF] bg-white px-5 py-5 sm:px-8">
+        <nav aria-label="Feature sections" className="border-b border-[#DCEACF] bg-white px-5 py-3 sm:px-8">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 sm:gap-3">
             {[["Billing & counter", "billing"], ["Kitchen & floor", "service"], ["Stock & management", "management"], ["All features", "all-features"], ["Compare plans", "compare-plans"]].map(([label, id]) => <Link key={id} href={`#${id}`} className="rounded-full border border-[#DCEACF] bg-[#F6FAF1] px-4 py-2 text-xs font-bold text-[#247634] transition hover:border-[#8BCB8A] hover:bg-[#EAF5DF]">{label}</Link>)}
           </div>
         </nav>
         {DETAILS.map(({ id, icon: Icon, label, title, description, points, image, alt, caption, sub }, index) => (
-          <section key={id} id={id} className={`scroll-mt-28 border-b border-[#E0ECD7] px-5 py-16 sm:px-8 sm:py-24 ${index % 2 ? "bg-[#EEF6E7]" : "bg-[#FBFDF9]"}`}>
+          <section key={id} id={id} className={`scroll-mt-28 border-b border-[#E0ECD7] px-5 py-8 sm:px-8 sm:py-12 ${index % 2 ? "bg-[#EEF6E7]" : "bg-[#FBFDF9]"}`}>
             <div className="mx-auto grid max-w-7xl items-center gap-10 lg:grid-cols-2 lg:gap-16">
               <ScrollReveal direction={index % 2 ? "left" : "right"} className={index % 2 ? "lg:order-2" : ""}>
                 <p className="inline-flex items-center gap-2 text-[11px] font-extrabold tracking-widest text-[#247634]"><Icon className="h-4 w-4" />{label}</p>
@@ -125,22 +125,22 @@ export default function FeaturesPage() {
             </div>
           </section>
         ))}
-        <section id="all-features" className="scroll-mt-28 px-5 py-20 sm:px-8 sm:py-24">
+        <section id="all-features" className="scroll-mt-28 px-5 py-8 sm:px-8 sm:py-12">
           <div className="mx-auto max-w-7xl">
-            <ScrollReveal><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#247634]">The complete toolkit</p><h2 className="mt-3 max-w-3xl text-3xl font-extrabold tracking-tight text-[#0B2317] sm:text-5xl">Explore all {CAPABILITIES.length} features.</h2><p className="mt-5 max-w-2xl leading-8 text-slate-600">Search by task or tool, then compare plans to check what’s included.</p></ScrollReveal>
-            <label className="mt-8 flex max-w-xl items-center gap-3 rounded-full border border-green-900/20 bg-white px-6 py-4 shadow-soft focus-within:ring-2 focus-within:ring-green-600">
+            <ScrollReveal><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#247634]">The complete toolkit</p><h2 className="mt-2 max-w-3xl text-3xl font-extrabold tracking-tight text-[#0B2317] sm:text-5xl">Explore all {CAPABILITIES.length} features.</h2><p className="mt-3 max-w-2xl leading-7 text-slate-600">Search by task or tool, then compare plans to check what’s included.</p></ScrollReveal>
+            <label className="mt-5 flex max-w-xl items-center gap-3 rounded-full border border-green-900/20 bg-white px-5 py-3 shadow-soft focus-within:ring-2 focus-within:ring-green-600">
               <Search size={20} />
               <input type="search" aria-label="Search features" value={query} onChange={e => setQuery(e.target.value)}
                 className="min-w-0 flex-1 outline-none" placeholder="Search billing, stock, menus…" />
               <span aria-live="polite" className="text-xs font-bold">{results.length} found</span>
             </label>
-            {!results.length && <p className="mt-6">Try a different keyword or clear your search.</p>}
-            <div className="toolkit mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {results.map(({ icon: Icon, title, text }, index) => <ScrollReveal key={title} delay={(index % 3) * 45} className="h-full"><SpotlightCard className="group h-full rounded-2xl border border-[#DCEACF] bg-white p-6 shadow-soft transition duration-300 hover:border-[#8BCB8A] hover:shadow-elevated"><span className="inline-flex rounded-xl bg-[#EAF5DF] p-3 text-[#247634]"><Icon className="h-5 w-5 transition-transform duration-300 motion-safe:group-hover:-translate-y-0.5" /></span><h3 className="mt-5 text-base font-extrabold text-[#173E27]">{title}</h3><p className="mt-3 text-sm leading-7 text-slate-600">{text}</p></SpotlightCard></ScrollReveal>)}
+            {!results.length && <p className="mt-5">Try a different keyword or clear your search.</p>}
+            <div className="toolkit mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {results.map(({ icon: Icon, title, text }, index) => <ScrollReveal key={title} delay={(index % 3) * 45} className="h-full"><SpotlightCard className="group h-full rounded-2xl border border-[#DCEACF] bg-white p-5 shadow-soft transition duration-300 hover:border-[#8BCB8A] hover:shadow-elevated"><span className="inline-flex rounded-xl bg-[#EAF5DF] p-2.5 text-[#247634]"><Icon className="h-5 w-5 transition-transform duration-300 motion-safe:group-hover:-translate-y-0.5" /></span><h3 className="mt-4 text-base font-extrabold text-[#173E27]">{title}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{text}</p></SpotlightCard></ScrollReveal>)}
             </div>
           </div>
         </section>
-        <section id="compare-plans" className="scroll-mt-28 border-t border-[#DCEACF] bg-[#EEF6E7] px-5 py-20 sm:px-8 sm:py-24">
+        <section id="compare-plans" className="scroll-mt-28 border-t border-[#DCEACF] bg-[#EEF6E7] px-5 py-8 sm:px-8 sm:py-12">
           <div className="mx-auto max-w-7xl">
             <ScrollReveal><div className="flex flex-wrap items-end justify-between gap-6"><div className="max-w-2xl"><p className="text-xs font-extrabold uppercase tracking-[0.16em] text-[#247634]">Find your fit</p><h2 className="mt-3 text-3xl font-extrabold tracking-tight text-[#0B2317] sm:text-5xl">Compare software plans.</h2><p className="mt-5 leading-8 text-slate-600">Start with the counter essentials or choose a wider suite for your restaurant. Here’s how the main modules fit together.</p></div><Link href="/pricing" className="inline-flex items-center gap-2 rounded-full bg-[#247634] px-6 py-3 text-sm font-extrabold text-white shadow-brand transition hover:bg-[#1D5E2B]">View plans & pricing <ArrowUpRight className="h-4 w-4" /></Link></div></ScrollReveal>
             <p className="mt-6 text-xs font-semibold text-[#247634] sm:hidden">Swipe the table to compare all three plans →</p>

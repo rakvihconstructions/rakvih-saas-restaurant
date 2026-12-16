@@ -9,7 +9,7 @@ import { usePos } from "@/context/PosContext";
 import { BrandOutlet } from "@/types/pos";
 import { hasModuleAccess } from "@/lib/planFeatures";
 import { ActionReview, type Review } from "@/components/admin/ActionReview";
-import { supabaseRest } from "@/lib/supabase/client";
+
 import { buildActivationWhatsAppMessage, buildWhatsAppUrl } from "@/lib/whatsapp";
 
 function slugify(value: string) {
@@ -217,22 +217,11 @@ export default function SuperAdminOutletsPage() {
       action: suspend ? "Suspend outlet" : "Restore outlet",
       danger: suspend,
       run: async () => {
-        const result = await supabaseRest<unknown[]>("brand_outlets", {
-          method: "PATCH",
-          query: new URLSearchParams({ id: "eq." + outlet.id, status: "eq." + outlet.status }).toString(),
-          body: { status },
+        const response=await fetch("/api/admin/outlet-access",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({id:outlet.id,previous:outlet.status,status})
         });
-        if (result?.length !== 1) throw Error("The outlet status has changed. Refresh before continuing.");
-        await supabaseRest("audit_logs", {
-          method: "POST",
-          body: {
-            id: crypto.randomUUID(),
-            actor: authProfile?.email || "Super Admin",
-            action: suspend ? "Suspended outlet" : "Restored outlet",
-            target: outlet.brandName + " · " + outlet.outletName,
-            timestamp_label: new Date().toLocaleString("en-IN"),
-          },
-        }).catch(() => null);
+        if(!response.ok)throw Error("Could not change outlet access. Refresh and try again.");
         setNotice(outlet.outletName + (suspend ? " suspended." : " restored."));
         window.dispatchEvent(new Event("rk-refresh"));
       },

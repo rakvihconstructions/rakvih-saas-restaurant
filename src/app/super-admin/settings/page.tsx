@@ -1,414 +1,625 @@
 "use client";
-import { SecondFactor } from "@/components/auth/SecondFactor";
+import Accounts from "./Accounts";
+import {usePos} from "@/context/PosContext";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { ShieldCheck, CheckCircle2, UserPlus, Users, AlertCircle, RefreshCw } from "lucide-react";
-import { ActionReview, type Review } from "@/components/admin/ActionReview";
-import { supabaseQueries } from "@/lib/supabase/queries";
+import React, { useEffect, useState, type ChangeEvent } from "react";
+import {
+  CheckCircle2,
+  AlertCircle,
+  Globe,
+  ImagePlus,
+  Monitor,
+  Smartphone,
+  Save,
+  Type,
+  Phone,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { usePos } from "@/context/PosContext";
-import { UserProfile, UserRole } from "@/types/pos";
 
-export default function SuperAdminSettingsPage() {
-  const { platformSettings, brandOutlets, authProfile } = usePos();
+interface HeroSlideCms {
+  id: string;
+  badge: string;
+  titlePrefix: string;
+  titleHighlight: string;
+  titleGold: string;
+  subtitle: string;
+  desktopImage: string;
+  mobileImage: string;
+}
 
-  const [defaultGst, setDefaultGst] = useState(platformSettings.defaultGst);
-  const [autoSuspend, setAutoSuspend] = useState(platformSettings.autoSuspend);
-  const [graceDays, setGraceDays] = useState(String(platformSettings.graceDays));
-  const [review, setReview] = useState<Review | null>(null);
-  const [saved, setSaved] = useState(false);
+interface HomeContentCms {
+  footerTagline: string;
+  ctaHeadline: string;
+  ctaSubtitle: string;
+}
 
-  // Real Supabase Auth users
-  const [authUsers, setAuthUsers] = useState<UserProfile[]>([]);
-  const [loadingUsers, setLoadingUsers] = useState(true);
-  const [usersError, setUsersError] = useState("");
+const DEFAULT_SLIDES: HeroSlideCms[] = [
+  {
+    id: "dashboard",
+    badge: "Restaurant POS and Management Software",
+    titlePrefix: "Restaurant software for ",
+    titleHighlight: "everyday",
+    titleGold: "operations.",
+    subtitle:
+      "Sell and serve with a restaurant workspace for GST billing, table service, kitchen tickets, staff and reports.",
+    desktopImage: "/images/hero-slide-1-pos.png",
+    mobileImage: "/images/hero-slide-1-pos.png",
+  },
+  {
+    id: "billing",
+    badge: "Billing and Table Management",
+    titlePrefix: "From the first order to ",
+    titleHighlight: "the final",
+    titleGold: "bill.",
+    subtitle:
+      "Record orders, calculate GST, manage running table bills and keep customer details entered at the counter.",
+    desktopImage: "/images/hero-slide-2-ordering.png",
+    mobileImage: "/images/hero-slide-2-ordering.png",
+  },
+  {
+    id: "kitchen",
+    badge: "Waiter App and Kitchen Display",
+    titlePrefix: "Keep your counter and ",
+    titleHighlight: "kitchen",
+    titleGold: "connected.",
+    subtitle:
+      "Give waiters and kitchen staff their own screens. Follow preparation, table status and pickup tokens throughout service.",
+    desktopImage: "/images/hero-slide-3-dining.jpg",
+    mobileImage: "/images/hero-slide-3-dining.jpg",
+  },
+];
 
-  // Create user form
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [role, setRole] = useState<UserRole>("owner");
-  const [outletId, setOutletId] = useState(brandOutlets[0]?.id || "bo-1");
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState("");
-  const [createSuccess, setCreateSuccess] = useState("");
+export default function SuperAdminWebsiteSettingsPage() {
+  const {authProfile}=usePos();
+  const [accounts,setAccounts]=useState(false);
+  const [activeTab, setActiveTab] = useState<"brand" | "banners" | "content">("brand");
+  const [loading, setLoading] = useState(true);
+  const [loadFailed,setLoadFailed]=useState(false);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  // Brand & Contact State
+  const [brandName, setBrandName] = useState("Rakvih Software");
+  const [brandTagline, setBrandTagline] = useState("Restaurant SaaS OS");
+  const [logoUrl, setLogoUrl] = useState("");
+  const [contactPhone, setContactPhone] = useState("+91 98401 23456");
+  const [contactEmail, setContactEmail] = useState("support@rakvih.in");
+  const [officeAddress, setOfficeAddress] = useState("Bengaluru, Karnataka, India");
+  const [businessHours, setBusinessHours] = useState("Mon–Sat · 9:00 AM – 8:00 PM IST");
+
+  // Hero Banners (Desktop & Mobile)
+  const [slides, setSlides] = useState<HeroSlideCms[]>(DEFAULT_SLIDES);
+
+  // Home & Footer Copy
+  const [homeContent, setHomeContent] = useState<HomeContentCms>({
+    footerTagline:
+      "Built for Indian restaurants, cafes, QSRs, and cloud kitchens. One connected platform for GST billing, table service, kitchen screens, and live owner reports.",
+    ctaHeadline: "Good service starts here.",
+    ctaSubtitle:
+      "Walk through counter billing, kitchen display, and owner reports with our team.",
+  });
 
   useEffect(() => {
-    setDefaultGst(platformSettings.defaultGst);
-    setAutoSuspend(platformSettings.autoSuspend);
-    setGraceDays(String(platformSettings.graceDays));
-  }, [platformSettings]);
-
-  const loadAuthUsers = useCallback(async () => {
-    setLoadingUsers(true);
-    setUsersError("");
-    try {
-      const res = await fetch("/api/admin/users", { cache: "no-store" });
-      const json = await res.json();
-      if (!res.ok) {
-        setUsersError(json.error || "Could not load Supabase Auth users.");
-      } else {
-        setAuthUsers(json.users || []);
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch("/api/admin/site-settings", { cache: "no-store" });
+        const json = await res.json();
+        if (!active) return;
+        if(!res.ok)throw Error();
+        if (json.settings) {
+          const s = json.settings;
+          if (s.brand_name) setBrandName(s.brand_name);
+          if (s.brand_tagline) setBrandTagline(s.brand_tagline);
+          if (s.logo_url) setLogoUrl(s.logo_url);
+          if (s.contact_phone) setContactPhone(s.contact_phone);
+          if (s.contact_email) setContactEmail(s.contact_email);
+          if (s.office_address) setOfficeAddress(s.office_address);
+          if (s.business_hours) setBusinessHours(s.business_hours);
+          if (Array.isArray(s.hero_slides) && s.hero_slides.length > 0) {
+            setSlides(
+              DEFAULT_SLIDES.map((def, idx) => ({
+                ...def,
+                ...(s.hero_slides[idx] || {}),
+              })),
+            );
+          }
+          if (s.home_content && typeof s.home_content === "object") {
+            setHomeContent((prev) => ({ ...prev, ...s.home_content }));
+          }
+        }
+      } catch {
+        if(active){setLoadFailed(true);setError("Website settings unavailable. Reload before editing.");}
+      } finally {
+        if (active) setLoading(false);
       }
-    } catch {
-      setUsersError("Network error while loading users.");
-    } finally {
-      setLoadingUsers(false);
-    }
+    };
+    void load();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  useEffect(() => {
-    loadAuthUsers();
-  }, [loadAuthUsers]);
-
-  function handleSaveSettings() {
-    const days = Number(graceDays);
-    if (!Number.isInteger(days) || days < 0 || graceDays.trim() === "") {
-      setUsersError("Enter a non-negative number of grace days.");
+  const readImageFile = (
+    e: ChangeEvent<HTMLInputElement>,
+    onDone: (dataUrl: string) => void,
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > 1_800_000) {
+      setError("Please upload a PNG, JPG, or WebP image under 1.8 MB.");
       return;
     }
-    setReview({
-      title: "Review platform settings",
-      summary: "Save these platform defaults. Renewal and outlet tax logic currently use their own settings.",
-      details: [
-        ["Default GST", defaultGst],
-        ["Grace days", String(days)],
-        ["Auto-suspend preference", autoSuspend ? "Enabled" : "Disabled"],
-      ],
-      action: "Save settings",
-      run: async () => {
-        const result = await supabaseQueries.upsertPlatformSettings({
-          ...platformSettings,
-          defaultGst,
-          graceDays: days,
-          autoSuspend,
-        });
-        if (!Array.isArray(result) || result.length !== 1) throw Error("Could not save platform settings.");
-        setSaved(true);
-        window.dispatchEvent(new Event("rk-refresh"));
-      },
-    });
-  }
-
-  function handleCreateUser(e: React.FormEvent) {
-    e.preventDefault();
-    const draft = {
-      fullName: fullName.trim(),
-      email: email.trim().toLowerCase(),
-      password,
-      role,
-      outletId: role === "super_admin" ? null : outletId,
+    setError("");
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") onDone(reader.result);
     };
-    setReview({
-      title: "Review new account",
-      summary: "This creates a sign-in account and grants the selected role.",
-      details: [
-        ["Name", draft.fullName],
-        ["Email", draft.email],
-        ["Role", draft.role],
-        [
-          "Scope",
-          draft.outletId
-            ? brandOutlets.find((o) => o.id === draft.outletId)?.brandName || draft.outletId
-            : "All platform outlets",
-        ],
-      ],
-      action: "Create account",
-      run: () => createAccount(draft),
-    });
-  }
+    reader.readAsDataURL(file);
+  };
 
-  const createAccount = async (draft: {
-    fullName: string;
-    email: string;
-    password: string;
-    role: UserRole;
-    outletId: string | null;
-  }) => {
-    setCreateError("");
-    setCreateSuccess("");
-    setCreating(true);
+  const updateSlide = (idx: number, patch: Partial<HeroSlideCms>) => {
+    setSlides((prev) => prev.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
+  };
 
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving||loadFailed) return;
+    setSaving(true);
+    setError("");
+    setNotice("");
     try {
-      const res = await fetch("/api/admin/create-user", {
-        method: "POST",
+      const res = await fetch("/api/admin/site-settings", {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(draft),
+        body: JSON.stringify({
+          brand_name: brandName,
+          brand_tagline: brandTagline,
+          logo_url: logoUrl || null,
+          contact_phone: contactPhone,
+          contact_email: contactEmail,
+          office_address: officeAddress,
+          business_hours: businessHours,
+          hero_slides: slides,
+          home_content: homeContent,
+        }),
       });
       const json = await res.json();
-      if (!res.ok) {
-        throw Error(json.error || "Failed to create user.");
-      } else {
-        setCreateSuccess(`Created ${json.user.email} (${json.user.role}) in Supabase Auth.`);
-        setFullName("");
-        setEmail("");
-        setPassword("");
-        await loadAuthUsers();
-      }
-    } catch (e) {
-      throw Error("Could not create account. " + (e instanceof Error ? e.message : ""));
+      if (!res.ok) throw new Error(json.error || "Could not save website settings.");
+      window.dispatchEvent(new Event("rk-cms"));
+      setNotice("Website settings, banners, and content saved to database!");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save website settings.");
     } finally {
-      setCreating(false);
+      setSaving(false);
     }
   };
 
-  function handleToggleActive(user: UserProfile) {
-    const action = user.active ? "Revoke access" : "Restore access";
-    setReview({
-      title: action,
-      summary: user.active
-        ? "This account will lose access to its assigned workspace."
-        : "This account will regain the permissions of its assigned role.",
-      details: [
-        ["Account", user.fullName],
-        ["Email", user.email],
-        ["Role", user.role],
-        ["Current access", user.active ? "Active" : "Disabled"],
-      ],
-      action,
-      danger: user.active,
-      run: async () => {
-        const response = await fetch("/api/admin/users", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: user.id, active: !user.active }),
-        });
-        const result = await response.json();
-        if (!response.ok) throw Error(result.error || "Could not update access.");
-        await loadAuthUsers();
-      },
-    });
-  }
-
   return (
     <div className="space-y-6">
-      <ActionReview review={review} close={() => setReview(null)} />
+      {authProfile?.role==="super_admin" && <button className="rounded-xl bg-white border p-3 font-bold text-sm" onClick={()=>setAccounts(!accounts)}>{accounts?"Back to website settings":"Accounts and two-step sign-in"}</button>}
+      {accounts && authProfile?.role==="super_admin" ? <Accounts/> : <>
       <PageHeader
-        title="Platform Settings & Auth Users"
-        description="Configure global GST defaults, subscription grace windows, and real Supabase Auth accounts for Super Admins and Restaurant Owners."
+        title="Website & Brand CMS"
+        description="Edit your public homepage banners (desktop & mobile), platform logo, contact details, and homepage copy — saved live in Supabase."
       />
-      <SecondFactor />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Tax & Subscription Rules */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-gray-200/80 shadow-soft p-6 space-y-5 h-fit">
-          <div className="flex items-center gap-2 text-ink-950 font-extrabold">
-            <ShieldCheck className="w-5 h-5 text-brand-600" />
-            <h2>Tax &amp; Subscription Rules</h2>
-          </div>
-
-          <div className="space-y-4 text-sm">
-            <div>
-              <label className="block text-xs font-bold text-gray-600 mb-1.5">
-                Default Restaurant GST Rule
-              </label>
-              <select
-                value={defaultGst}
-                onChange={(e) => setDefaultGst(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white"
-              >
-                <option>5% GST (2.5% CGST + 2.5% SGST)</option>
-                <option>18% GST (9% CGST + 9% SGST)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-gray-600 mb-1.5">
-                Renewal Grace Period (Days)
-              </label>
-              <input
-                type="number"
-                value={graceDays}
-                onChange={(e) => setGraceDays(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200"
-              />
-            </div>
-
-            <label className="flex items-center justify-between p-4 rounded-xl bg-gray-50 border border-gray-200/70 cursor-pointer">
-              <div>
-                <p className="text-xs font-extrabold text-ink-950">
-                  Auto-Suspend Expired Trials &amp; Subscriptions
-                </p>
-                <p className="text-[11px] text-gray-500">
-                  Automatically lock POS &amp; portals when 30-day trial or annual plan ends
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                checked={autoSuspend}
-                onChange={(e) => setAutoSuspend(e.target.checked)}
-                className="rounded text-brand-600"
-              />
-            </label>
-
-            <button
-              type="button"
-              onClick={handleSaveSettings}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brand-600 text-white text-xs font-bold hover:bg-brand-700 shadow-brand"
-            >
-              {saved && <CheckCircle2 className="w-4 h-4 text-emerald-300" />}
-              <span>{saved ? "Saved to Supabase" : "Save Changes"}</span>
-            </button>
-          </div>
+      {notice && (
+        <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{notice}</span>
         </div>
+      )}
 
-        {/* Supabase Auth Users */}
-        <div className="lg:col-span-7 space-y-5">
-          <div className="bg-white rounded-2xl border border-gray-200/80 shadow-soft p-6 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-ink-950 font-extrabold">
-                <Users className="w-5 h-5 text-brand-600" />
-                <h2>Supabase Auth Accounts</h2>
-              </div>
-              <button
-                type="button"
-                onClick={loadAuthUsers}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? "animate-spin" : ""}`} />
-                Refresh
-              </button>
-            </div>
+      {error && (
+        <div className="flex items-center gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
-            {usersError && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{usersError}</span>
-              </div>
-            )}
+      {/* Clean Section Tabs */}
+      <div className="inline-flex flex-wrap rounded-2xl bg-white border border-[#DCEAD5] p-1 shadow-xs">
+        <button
+          type="button"
+          onClick={() => setActiveTab("brand")}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition ${
+            activeTab === "brand"
+              ? "bg-[#103D2B] text-white"
+              : "text-[#4A5C52] hover:bg-[#F4FAF0]"
+          }`}
+        >
+          <Globe className="w-4 h-4" />
+          Brand &amp; Contact
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("banners")}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition ${
+            activeTab === "banners"
+              ? "bg-[#103D2B] text-white"
+              : "text-[#4A5C52] hover:bg-[#F4FAF0]"
+          }`}
+        >
+          <Sparkles className="w-4 h-4" />
+          Home Banners (Desktop &amp; Mobile)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("content")}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 transition ${
+            activeTab === "content"
+              ? "bg-[#103D2B] text-white"
+              : "text-[#4A5C52] hover:bg-[#F4FAF0]"
+          }`}
+        >
+          <Type className="w-4 h-4" />
+          Home &amp; Footer Copy
+        </button>
+      </div>
 
-            {loadingUsers ? (
-              <p className="text-xs text-gray-500 py-4">Loading accounts from Supabase Auth...</p>
-            ) : authUsers.length === 0 ? (
-              <p className="text-xs text-gray-500 py-4">No accounts found in user_profiles yet.</p>
-            ) : (
-              <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
-                {authUsers.map((usr) => {
-                  const linkedOutlet = usr.outletId ? brandOutlets.find((b) => b.id === usr.outletId) : null;
-                  return (
-                    <div
-                      key={usr.id}
-                      className="p-3.5 rounded-xl border border-gray-200/80 bg-gray-50/70 flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <div>
-                        <p className="text-sm font-extrabold text-ink-950">
-                          {usr.fullName}{" "}
-                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-brand-50 text-brand-700 ml-1">
-                            {usr.role.replace("_", " ")}
-                          </span>
-                        </p>
-                        <p className="text-xs text-gray-500 mt-0.5">
-                          {usr.email}
-                          {linkedOutlet
-                            ? ` · ${linkedOutlet.brandName} (${linkedOutlet.outletName})`
-                            : usr.role === "super_admin"
-                              ? " · Global Platform Access"
-                              : ""}
-                        </p>
+      {loading ? (
+        <div className="rounded-3xl bg-white border border-[#E3EFE0] p-10 text-center text-sm text-[#64748B]">
+          Loading website settings...
+        </div>
+      ) : (
+        <form onSubmit={handleSave} className="space-y-6">
+          {/* TAB 1: BRAND IDENTITY & CONTACT */}
+          {activeTab === "brand" && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="rounded-3xl bg-white border border-[#E3EFE0] shadow-soft p-6 space-y-4">
+                <h2 className="text-base font-extrabold text-[#16212E] flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-[#1E873C]" />
+                  Platform Brand Identity
+                </h2>
+
+                <div>
+                  <label className="text-xs font-extrabold text-[#16212E] block mb-1">
+                    Platform / Website Name
+                  </label>
+                  <input
+                    value={brandName}
+                    onChange={(e) => setBrandName(e.target.value)}
+                    className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#2E9240] focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-extrabold text-[#16212E] block mb-1">
+                    Subtitle / Tagline
+                  </label>
+                  <input
+                    value={brandTagline}
+                    onChange={(e) => setBrandTagline(e.target.value)}
+                    className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#2E9240] focus:bg-white"
+                  />
+                </div>
+
+                <div className="space-y-2 pt-1">
+                  <label className="text-xs font-extrabold text-[#16212E] block">
+                    Platform Logo (Upload PNG/JPG/WebP or paste URL)
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <label className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#ECF9E6] hover:bg-[#DCF2D1] text-[#1E873C] text-xs font-extrabold cursor-pointer transition">
+                      <ImagePlus className="w-4 h-4" />
+                      Upload Logo
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                        onChange={(e) => readImageFile(e, setLogoUrl)}
+                        className="hidden"
+                      />
+                    </label>
+                    {logoUrl && (
+                      <div className="flex items-center gap-2">
+                        <img
+                          src={logoUrl}
+                          alt="Platform logo"
+                          className="h-10 w-auto rounded-lg border border-[#DCEAD5] bg-white p-1 object-contain"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setLogoUrl("")}
+                          className="p-1.5 rounded-lg text-red-600 hover:bg-red-50"
+                          title="Reset logo"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        disabled={usr.id === authProfile?.id}
-                        onClick={() => handleToggleActive(usr)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
-                          usr.active
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                            : "border-gray-200 bg-white text-gray-500 hover:bg-gray-100"
-                        }`}
-                      >
-                        {usr.id === authProfile?.id
-                          ? "Your account"
-                          : usr.active
-                            ? "Revoke access"
-                            : "Restore access"}
-                      </button>
-                    </div>
-                  );
-                })}
+                    )}
+                  </div>
+                  <input
+                    value={logoUrl}
+                    onChange={(e) => setLogoUrl(e.target.value)}
+                    placeholder="https://... or /images/rakvih-mark.svg"
+                    className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3.5 py-2 text-xs focus:outline-none focus:border-[#2E9240] focus:bg-white"
+                  />
+                </div>
               </div>
-            )}
-          </div>
 
-          {/* Create New Supabase Auth User */}
-          <form
-            onSubmit={handleCreateUser}
-            className="bg-white rounded-2xl border border-gray-200/80 shadow-soft p-6 space-y-4"
-          >
-            <h3 className="text-sm font-extrabold text-ink-950 flex items-center gap-2">
-              <UserPlus className="w-4 h-4 text-brand-600" /> Create Real Login Account (Supabase Auth)
-            </h3>
+              <div className="rounded-3xl bg-white border border-[#E3EFE0] shadow-soft p-6 space-y-4">
+                <h2 className="text-base font-extrabold text-[#16212E] flex items-center gap-2">
+                  <Phone className="w-4 h-4 text-[#1E873C]" />
+                  Public Contact Information
+                </h2>
 
-            {createError && (
-              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
-                {createError}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="text-xs font-extrabold text-[#16212E] block mb-1">
+                      Phone / WhatsApp Number
+                    </label>
+                    <input
+                      value={contactPhone}
+                      onChange={(e) => setContactPhone(e.target.value)}
+                      className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#2E9240] focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-extrabold text-[#16212E] block mb-1">
+                      Support Email
+                    </label>
+                    <input
+                      type="email"
+                      value={contactEmail}
+                      onChange={(e) => setContactEmail(e.target.value)}
+                      className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#2E9240] focus:bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-extrabold text-[#16212E] block mb-1">
+                    Office Address
+                  </label>
+                  <input
+                    value={officeAddress}
+                    onChange={(e) => setOfficeAddress(e.target.value)}
+                    className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#2E9240] focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-extrabold text-[#16212E] block mb-1">
+                    Business Hours
+                  </label>
+                  <input
+                    value={businessHours}
+                    onChange={(e) => setBusinessHours(e.target.value)}
+                    className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#2E9240] focus:bg-white"
+                  />
+                </div>
               </div>
-            )}
-            {createSuccess && (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
-                {createSuccess}
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <input
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                placeholder="Full Name (e.g. Arjun Menon)"
-                className="px-3.5 py-2.5 rounded-xl border border-gray-200"
-              />
-              <input
-                required
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Email (e.g. owner@restaurant.in)"
-                className="px-3.5 py-2.5 rounded-xl border border-gray-200"
-              />
-              <input
-                required
-                type="password"
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password (min. 8 characters)"
-                className="px-3.5 py-2.5 rounded-xl border border-gray-200"
-              />
-              <select
-                value={role}
-                onChange={(e) => setRole(e.target.value as UserRole)}
-                className="px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white"
-              >
-                <option value="owner">Restaurant Owner</option>
-                <option value="staff">Restaurant Staff / Cashier</option>
-                <option value="super_admin">Super Admin</option>
-              </select>
-
-              {role !== "super_admin" && (
-                <select
-                  value={outletId}
-                  onChange={(e) => setOutletId(e.target.value)}
-                  className="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white"
-                >
-                  {brandOutlets.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.brandName} — {b.outletName} ({b.city})
-                    </option>
-                  ))}
-                </select>
-              )}
             </div>
+          )}
 
+          {/* TAB 2: HOME HERO BANNERS (DESKTOP & MOBILE UPLOADS) */}
+          {activeTab === "banners" && (
+            <div className="space-y-5">
+              {slides.map((slide, idx) => (
+                <div
+                  key={slide.id}
+                  className="rounded-3xl bg-white border border-[#E3EFE0] shadow-soft p-6 space-y-5"
+                >
+                  <div className="flex items-center justify-between border-b border-[#EDF4EA] pb-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="size-7 rounded-lg bg-[#103D2B] text-white text-xs font-extrabold flex items-center justify-center">
+                        0{idx + 1}
+                      </span>
+                      <h3 className="text-sm sm:text-base font-extrabold text-[#16212E]">
+                        Hero Banner Slide {idx + 1}
+                      </h3>
+                    </div>
+                  </div>
+
+                  {/* Desktop & Mobile Banner Image Uploads */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    {/* Desktop Banner */}
+                    <div className="rounded-2xl border border-[#DCEAD5] bg-[#FAFDF8] p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-[#16212E] flex items-center gap-1.5">
+                          <Monitor className="w-4 h-4 text-[#1E873C]" />
+                          Desktop Banner (16:10 landscape)
+                        </span>
+                        <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#ECF9E6] hover:bg-[#DCF2D1] text-[#1E873C] text-[11px] font-extrabold cursor-pointer transition">
+                          <ImagePlus className="w-3.5 h-3.5" />
+                          Upload Desktop
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={(e) =>
+                              readImageFile(e, (url) => updateSlide(idx, { desktopImage: url }))
+                            }
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                      <div className="aspect-[16/9] rounded-xl overflow-hidden bg-white border border-[#E3EFE0] flex items-center justify-center">
+                        {slide.desktopImage ? (
+                          <img
+                            src={slide.desktopImage}
+                            alt={`Desktop slide ${idx + 1}`}
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <span className="text-xs text-[#8AA092]">No desktop image</span>
+                        )}
+                      </div>
+                      <input
+                        value={slide.desktopImage}
+                        onChange={(e) => updateSlide(idx, { desktopImage: e.target.value })}
+                        placeholder="Image path or URL"
+                        className="w-full rounded-xl border border-[#DCEAD5] bg-white px-3 py-2 text-xs focus:outline-none focus:border-[#2E9240]"
+                      />
+                    </div>
+
+                    {/* Mobile Banner */}
+                    <div className="rounded-2xl border border-[#DCEAD5] bg-[#FAFDF8] p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-[#16212E] flex items-center gap-1.5">
+                          <Smartphone className="w-4 h-4 text-[#1E873C]" />
+                          Mobile Banner (phones &amp; tablets)
+                        </span>
+                        <label className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#ECF9E6] hover:bg-[#DCF2D1] text-[#1E873C] text-[11px] font-extrabold cursor-pointer transition">
+                          <ImagePlus className="w-3.5 h-3.5" />
+                          Upload Mobile
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={(e) =>
+                              readImageFile(e, (url) => updateSlide(idx, { mobileImage: url }))
+                            }
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                      <div className="aspect-[16/9] rounded-xl overflow-hidden bg-white border border-[#E3EFE0] flex items-center justify-center">
+                        {slide.mobileImage ? (
+                          <img
+                            src={slide.mobileImage}
+                            alt={`Mobile slide ${idx + 1}`}
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <span className="text-xs text-[#8AA092]">No mobile image</span>
+                        )}
+                      </div>
+                      <input
+                        value={slide.mobileImage}
+                        onChange={(e) => updateSlide(idx, { mobileImage: e.target.value })}
+                        placeholder="Image path or URL"
+                        className="w-full rounded-xl border border-[#DCEAD5] bg-white px-3 py-2 text-xs focus:outline-none focus:border-[#2E9240]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Slide Text Fields */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                      <label className="text-[11px] font-extrabold text-[#5A6B62] block mb-1">
+                        Top Badge
+                      </label>
+                      <input
+                        value={slide.badge}
+                        onChange={(e) => updateSlide(idx, { badge: e.target.value })}
+                        className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#2E9240]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-extrabold text-[#5A6B62] block mb-1">
+                        Headline Start
+                      </label>
+                      <input
+                        value={slide.titlePrefix}
+                        onChange={(e) => updateSlide(idx, { titlePrefix: e.target.value })}
+                        className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#2E9240]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-extrabold text-[#5A6B62] block mb-1">
+                        Green Highlight Word
+                      </label>
+                      <input
+                        value={slide.titleHighlight}
+                        onChange={(e) => updateSlide(idx, { titleHighlight: e.target.value })}
+                        className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#2E9240]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-extrabold text-[#5A6B62] block mb-1">
+                        Gold Accent Word
+                      </label>
+                      <input
+                        value={slide.titleGold}
+                        onChange={(e) => updateSlide(idx, { titleGold: e.target.value })}
+                        className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#2E9240]"
+                      />
+                    </div>
+                    <div className="sm:col-span-2 lg:col-span-4">
+                      <label className="text-[11px] font-extrabold text-[#5A6B62] block mb-1">
+                        Slide Subtitle
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={slide.subtitle}
+                        onChange={(e) => updateSlide(idx, { subtitle: e.target.value })}
+                        className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3 py-2 text-xs font-semibold focus:outline-none focus:border-[#2E9240]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* TAB 3: HOME & FOOTER COPY */}
+          {activeTab === "content" && (
+            <div className="rounded-3xl bg-white border border-[#E3EFE0] shadow-soft p-6 space-y-4 max-w-3xl">
+              <h2 className="text-base font-extrabold text-[#16212E] flex items-center gap-2">
+                <Type className="w-4 h-4 text-[#1E873C]" />
+                Homepage CTA &amp; Footer Content
+              </h2>
+
+              <div>
+                <label className="text-xs font-extrabold text-[#16212E] block mb-1">
+                  Bottom CTA Headline
+                </label>
+                <input
+                  value={homeContent.ctaHeadline}
+                  onChange={(e) =>
+                    setHomeContent((p) => ({ ...p, ctaHeadline: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#2E9240] focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-extrabold text-[#16212E] block mb-1">
+                  Bottom CTA Subtitle
+                </label>
+                <textarea
+                  rows={2}
+                  value={homeContent.ctaSubtitle}
+                  onChange={(e) =>
+                    setHomeContent((p) => ({ ...p, ctaSubtitle: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#2E9240] focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-extrabold text-[#16212E] block mb-1">
+                  Footer Brand Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={homeContent.footerTagline}
+                  onChange={(e) =>
+                    setHomeContent((p) => ({ ...p, footerTagline: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-[#DCEAD5] bg-[#FAFDF8] px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#2E9240] focus:bg-white"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* STICKY SAVE BAR */}
+          <div className="flex items-center justify-end gap-3 pt-2">
             <button
               type="submit"
-              disabled={creating}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-brand-600 text-white text-xs font-bold hover:bg-brand-700 shadow-brand disabled:opacity-60"
+              disabled={saving||loadFailed}
+              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#2E9240] to-[#39A94B] hover:brightness-105 px-7 py-3.5 text-sm font-extrabold text-white shadow-md disabled:opacity-60 transition"
             >
-              <span>{creating ? "Creating Account..." : "Create Supabase Auth User"}</span>
+              <Save className="w-4 h-4" />
+              {saving ? "Saving Changes..." : "Save Website Settings"}
             </button>
-          </form>
-        </div>
-      </div>
+          </div>
+        </form>
+      )}
+    </>}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import {siteOrigin} from "@/lib/siteOrigin";
 import { limited, validPost } from "@/lib/security";
 import { verifiedUser } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
@@ -95,7 +96,7 @@ export async function POST(request: Request) {
         );
     }
 
-    if (!Object.hasOwn(terminals, staffRole) || !fullName || !email || !process.env.SITE_URL) {
+    if (!Object.hasOwn(terminals, staffRole) || !fullName || !email || !siteOrigin()) {
       return NextResponse.json(
         { error: "Check the name, email, role and site URL configuration." },
         { status: 400 },
@@ -112,7 +113,7 @@ export async function POST(request: Request) {
     if (!validPost(request) || (await limited(request, "staff:" + profile.id, 20, 3600)))
       return NextResponse.json({ error: "Please try later." }, { status: 429 });
 
-    const siteUrl = process.env.SITE_URL.replace(/\/$/, "");
+    const siteUrl = siteOrigin();
     const redirectTo = `${siteUrl}/set-password`;
     let createdUserId: string | undefined;
     let setupLink = "";
@@ -265,7 +266,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Staff login not found for your outlet." }, { status: 404 });
   }
 
-  const siteUrl = (process.env.SITE_URL || "").replace(/\/$/, "");
+  const siteUrl = siteOrigin();
   if (!siteUrl) {
     return NextResponse.json({ error: "SITE_URL is not configured." }, { status: 500 });
   }

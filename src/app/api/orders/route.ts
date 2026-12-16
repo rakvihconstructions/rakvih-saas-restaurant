@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
       .eq("active", true)
       .single();
     if (
-      !p ||
+      !p || p.role==="sub_admin" ||
       (p.role !== "super_admin" && p.outlet_id !== x.outletId) ||
       (p.role === "staff" && !staffCanOpen(p.staff_role, "/" + x.channel.toLowerCase()))
     )
@@ -157,13 +157,14 @@ export async function POST(req: NextRequest) {
       : NextResponse.json({ ok: true });
   }
   let discount = pos ? Number(x.discountAmount) : 0;
-  if (web && x.discountLabel) {
+  const posCoupon=pos && typeof x.discountLabel==="string" && x.discountLabel.startsWith("coupon:");
+  if ((web || posCoupon) && x.discountLabel) {
     const { data: c } = await db
       .from("coupons")
       .select("*")
       .eq("outlet_id", b.id)
       .eq("active", true)
-      .eq("code", x.discountLabel)
+      .eq("code", posCoupon?x.discountLabel.slice(7):x.discountLabel)
       .maybeSingle();
     if (!c || !hasModuleAccess(mapBrandOutlet(b), "coupons") || subtotal < c.min_order)
       return fail("Coupon unavailable");
@@ -209,6 +210,7 @@ export async function POST(req: NextRequest) {
   const { data, error } = await db.rpc("place_ticket", { ticket, lines });
   const row = Array.isArray(data) ? data[0] : data;
   if (stockConflict(error?.message)) return fail("Dish unavailable. Review portions and try again.",409);
+  if(error && posCoupon)return fail("Check the coupon, remaining uses and bill before retrying.",409);
   if (error || !row) return fail("Ticket was not saved. Check table availability and try again.", 409);
   if ((web || qr) && row.tracking_hash !== ticket.tracking_hash) return fail("Already submitted", 409);
   const { data: items } = await db.from("order_items").select("*").eq("order_id", row.id);

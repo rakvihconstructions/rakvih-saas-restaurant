@@ -175,6 +175,7 @@ function KioskWorkspace({
       <AppTopbar
         title={`${brandName} Self-Order Kiosk`}
         subtitle={pairedOutlet.outletName}
+        logoUrl={pairedOutlet.websiteConfig?.logoUrl}
         badge="TOUCHSCREEN"
         rightSlot={
           <PairedOutletBadge

@@ -1,7 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { designs } from "@/components/storefront/RestaurantHero";
-import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
+
 import type { SupportTicket, BrandOutlet } from "@/types/pos";
 
 export function BrandReview({
@@ -42,12 +42,11 @@ export function BrandReview({
     setBusy(true);
     setError("");
     try {
-      const { error } = await getSupabaseBrowserClient().rpc("apply_brand_request", {
-        ticket_id: ticket.id,
-        design: theme ? design : null,
-        logo: logo ? (remove ? "" : image) : null,
+      const response=await fetch("/api/admin/outlet-branding",{
+        method:"PATCH",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({outletId:outlet.id,ticketId:ticket.id,template:theme?design:undefined,logoUrl:logo?(remove?"":image):undefined})
       });
-      if (error) throw error;
+      if(!response.ok)throw Error();
       done();
     } catch {
       setError("Could not apply the request. Check the ticket status, website plan and database migration.");
